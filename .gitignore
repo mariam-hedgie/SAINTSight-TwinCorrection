@@ -11,3 +11,6 @@ data/raw/
 build/
 install/
 log/
+
+# Recordings shared by the lab
+*.zip
