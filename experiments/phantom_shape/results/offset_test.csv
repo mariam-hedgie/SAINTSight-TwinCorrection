@@ -1,0 +1,7 @@
+region,dice_height,dice_y,dice_z
+S1 straight,0.805,0.922,0.830
+T1 short jog,0.828,0.894,0.927
+S2 straight,0.809,0.957,0.824
+T2 cross leg,0.805,0.849,0.937
+S3 straight,0.793,0.940,0.831
+whole route,0.805,0.913,0.864
