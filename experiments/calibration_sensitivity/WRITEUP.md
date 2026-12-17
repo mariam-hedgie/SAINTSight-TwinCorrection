@@ -35,6 +35,22 @@ Where the two runs removed bone, seen from above:
 
 On the whole remaining anatomy the pivot error gives Dice 0.9985 and Hausdorff 1.16 mm. That looks near perfect only because most of the bone is never touched, so the removed bone is the score to read. Voxels are 0.35 mm. These match the files in `results/`. Physics timing is not deterministic, so reruns move slightly (an earlier run gave Dice 0.838, Hausdorff 1.11 mm).
 
+## Other directions
+
+The same clip with the pivot shifted 1 mm each way along each axis (marker frame), run 2026-12-16 in one session with its own default and repeat.
+
+| Pivot shift | Removed volume | Change | Dice | Hausdorff | HD95 |
+|---|---|---|---|---|---|
+| +x | 498.9 mm^3 | -18% | 0.838 | 1.16 mm | 0.78 mm |
+| -x | 725.2 mm^3 | +19% | 0.850 | 1.31 mm | 0.78 mm |
+| +y | 491.0 mm^3 | -20% | 0.822 | 1.26 mm | 0.78 mm |
+| -y | 733.6 mm^3 | +20% | 0.837 | 1.11 mm | 0.78 mm |
+| +z | 740.5 mm^3 | +21% | 0.808 | 1.26 mm | 0.99 mm |
+| -z | 481.1 mm^3 | -21% | 0.796 | 1.16 mm | 0.99 mm |
+| repeat, no shift | 609.5 mm^3 | -0.1% | 0.994 | 0.35 mm | 0.00 mm |
+
+Default removed 610.0 mm^3. All six shifts give Dice between 0.80 and 0.85, so the sensitivity is not special to +x. The sign of the volume change depends on the direction: +x, +y and -z remove less bone, the opposite shifts remove more. Scores and `seg.nrrd` files are in `results/directions/`.
+
 ## Method
 
 1. **Clip.** Drilling starts 98.5 s into recording `20261014_175256`. The first dust shows in the video at about 98.75 s and the first groove at about 99 s. The video starts 0.03 s after the bag. The clip is 98.5 to 128.5 s of `/atracsys/drill_marker/measured_cp`.
@@ -126,6 +142,21 @@ Rebuild the GIFs and figure (replays twice more while recording the simulator wi
 bash make_media.sh $E $RUN
 ```
 
+All six directions, after the three replays above (about one minute per run):
+
+```bash
+mkdir -p results/directions
+for a in x y z; do
+  for s in 1 -1; do
+    case $a in x) v="$s 0 0";; y) v="0 $s 0";; z) v="0 0 $s";; esac
+    n=pivot_$a$([ $s = 1 ] && echo +1mm || echo -1mm)
+    python3 run_replay.py $RUN/clip.csv $RUN/dir/$n --experiment $E --pivot-offset-mm $v
+    python3 compare_volumes.py $RUN/default $RUN/dir/$n --reference $REF | tee results/directions/default_vs_$n.txt
+  done
+done
+python3 compare_volumes.py $RUN/default $RUN/default_repeat --reference $REF | tee results/directions/default_vs_default_repeat.txt
+```
+
 To try another error, change `--pivot-offset-mm X Y Z` and use a new output folder.
 
 ## What it took to get working
@@ -139,7 +170,7 @@ To try another error, change `--pivot-offset-mm X Y Z` and use a new output fold
 
 ## Limits
 
-- One 30 s clip and one 1 mm shift along one axis. Other directions could give quite different numbers.
+- One 30 s clip and one error size (1 mm). Each direction was run once, and combined-axis errors were not tried.
 - The two runs are compared with each other, not with the real drilled phantom. The 0.837 is not comparable to the 0.86 open-loop baseline.
 - The simulator removes bone on any contact, spinning or not. The full replay removes some voxels around 57 s, before drilling starts.
 - Only the pivot calibration can be changed. Touch-based registration would need an edited copy of the phantom file.
