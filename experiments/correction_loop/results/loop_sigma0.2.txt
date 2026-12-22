@@ -1,0 +1,24 @@
+== pivot_x+1mm: uncorrected, then corrected (offset -0.129 -0.040 0.137)
+removed bone: Dice 0.8380, Hausdorff 1.161 mm, HD95 0.783 mm
+removed bone: Dice 0.9637, Hausdorff 0.783 mm, HD95 0.350 mm
+== pivot_x-1mm: uncorrected, then corrected (offset 0.406 -0.214 0.022)
+removed bone: Dice 0.8495, Hausdorff 1.310 mm, HD95 0.783 mm
+removed bone: Dice 0.9497, Hausdorff 0.700 mm, HD95 0.350 mm
+== pivot_y+1mm: uncorrected, then corrected (offset -0.120 -0.080 0.024)
+removed bone: Dice 0.8220, Hausdorff 1.262 mm, HD95 0.783 mm
+removed bone: Dice 0.9709, Hausdorff 0.495 mm, HD95 0.350 mm
+== pivot_y-1mm: uncorrected, then corrected (offset 0.403 -0.186 -0.137)
+removed bone: Dice 0.8367, Hausdorff 1.107 mm, HD95 0.783 mm
+removed bone: Dice 0.9409, Hausdorff 0.700 mm, HD95 0.350 mm
+== pivot_z+1mm: uncorrected, then corrected (offset 0.286 -0.151 -0.081)
+removed bone: Dice 0.8079, Hausdorff 1.262 mm, HD95 0.990 mm
+removed bone: Dice 0.9596, Hausdorff 0.495 mm, HD95 0.350 mm
+== pivot_z-1mm: uncorrected, then corrected (offset -0.410 0.161 0.108)
+removed bone: Dice 0.7957, Hausdorff 1.161 mm, HD95 0.990 mm
+removed bone: Dice 0.9473, Hausdorff 1.050 mm, HD95 0.350 mm
+== held_a: uncorrected, then corrected (offset 0.149 -0.073 -0.055)
+removed bone: Dice 0.8496, Hausdorff 1.262 mm, HD95 0.857 mm
+removed bone: Dice 0.9763, Hausdorff 0.350 mm, HD95 0.350 mm
+== held_b: uncorrected, then corrected (offset -0.376 0.198 0.115)
+removed bone: Dice 0.7966, Hausdorff 1.750 mm, HD95 0.990 mm
+removed bone: Dice 0.9497, Hausdorff 1.050 mm, HD95 0.350 mm
