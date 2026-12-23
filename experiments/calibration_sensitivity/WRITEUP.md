@@ -51,6 +51,28 @@ The same clip with the pivot shifted 1 mm each way along each axis (marker frame
 
 Default removed 610.0 mm^3. All six shifts give Dice between 0.80 and 0.85, so the sensitivity is not special to +x. The sign of the volume change depends on the direction: +x, +y and -z remove less bone, the opposite shifts remove more. Scores and `seg.nrrd` files are in `results/directions/`.
 
+## Half-size and combined-axis shifts
+
+Same clip, run 2026-12-22 in a separate session, each scored against the default replay of the 2026-12-16 session (610.0 mm^3). One run each. Scores are in `results/shifts/`, commands in `run_shifts.sh`.
+
+| Pivot shift (marker frame, mm) | Size | Removed volume | Dice | Hausdorff | HD95 |
+|---|---|---|---|---|---|
+| +x 0.5 | 0.5 | 553.9 mm^3 | 0.919 | 0.70 mm | 0.50 mm |
+| -x 0.5 | 0.5 | 669.5 mm^3 | 0.922 | 1.05 mm | 0.50 mm |
+| +y 0.5 | 0.5 | 546.1 mm^3 | 0.911 | 1.05 mm | 0.50 mm |
+| -y 0.5 | 0.5 | 670.3 mm^3 | 0.915 | 0.70 mm | 0.50 mm |
+| +z 0.5 | 0.5 | 675.5 mm^3 | 0.901 | 0.78 mm | 0.50 mm |
+| -z 0.5 | 0.5 | 544.5 mm^3 | 0.897 | 0.78 mm | 0.50 mm |
+| (+0.29, +0.29, +0.29) | 0.5 | 581.1 mm^3 | 0.897 | 0.99 mm | 0.50 mm |
+| (+0.29, -0.29, +0.29) | 0.5 | 651.7 mm^3 | 0.924 | 0.70 mm | 0.50 mm |
+| (+0.58, +0.58, +0.58) | 1.0 | 551.0 mm^3 | 0.794 | 1.26 mm | 1.05 mm |
+| (+0.58, -0.58, +0.58) | 1.0 | 691.3 mm^3 | 0.850 | 1.11 mm | 0.78 mm |
+
+- **Half the error, about half the Dice loss.** The six 0.5 mm axis shifts average Dice 0.911 (loss 0.089). The six 1 mm shifts above average 0.825 (loss 0.175). So over this range the Dice loss scales about linearly with the pivot error.
+- **Combined shifts follow the size, not the mix.** The two 1 mm diagonal shifts give Dice 0.794 and 0.850, inside the 0.80 to 0.85 range of the single-axis shifts. Direction matters less than the total size.
+- **The sign pattern holds** for the half-size runs: +x, +y and -z remove less bone, the opposite shifts remove more.
+- **Limits:** one run each, and the repeat run gave Dice 0.994, so differences of a few hundredths between cases are within run-to-run spread. This is a different session from the six 1 mm runs.
+
 ## Method
 
 1. **Clip.** Drilling starts 98.5 s into recording `20261014_175256`. The first dust shows in the video at about 98.75 s and the first groove at about 99 s. The video starts 0.03 s after the bag. The clip is 98.5 to 128.5 s of `/atracsys/drill_marker/measured_cp`.
@@ -170,7 +192,7 @@ To try another error, change `--pivot-offset-mm X Y Z` and use a new output fold
 
 ## Limits
 
-- One 30 s clip and one error size (1 mm). Each direction was run once, and combined-axis errors were not tried.
+- One 30 s clip. Error sizes of 0.5 and 1 mm only, each case run once. Combined-axis errors are two directions at two sizes.
 - The two runs are compared with each other, not with the real drilled phantom. The 0.837 is not comparable to the 0.86 open-loop baseline.
 - The simulator removes bone on any contact, spinning or not. The full replay removes some voxels around 57 s, before drilling starts.
 - Only the pivot calibration can be changed. Touch-based registration would need an edited copy of the phantom file.

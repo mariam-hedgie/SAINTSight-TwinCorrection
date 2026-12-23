@@ -1,0 +1,6 @@
+PNG stack to segmentation: flip axes [1], Dice 1.0000
+default: removed 14228 voxels (610.0 mm^3)
+half_y+0.5: removed 12737 voxels (546.1 mm^3)
+voxel spacing (mm): [0.35 0.35 0.35]
+removed bone: Dice 0.9107, Hausdorff 1.050 mm, HD95 0.495 mm
+remaining anatomy: Dice 0.9992, Hausdorff 0.783 mm, HD95 0.000 mm
