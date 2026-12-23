@@ -1,0 +1,18 @@
+# Virtual ChArUco board. Same board as Juan's C2 calibration (OpencvCameraCalibration
+# bash_scripts/stereo_camera_calibration_charuco_board.sh), so sim and bench match.
+squares_x: 10
+squares_y: 7
+square_m: 0.0050       # square side, metres
+marker_m: 0.0030       # marker side, metres
+dictionary: DICT_4X4_250
+texture_px_per_square: 120
+# Calibration sequence (board poses in front of the microscope; camera pose from the --cpf file)
+calib_sequence:
+  working_distance_m: null   # null = distance from camera to its look-at point in the --cpf file.
+                             # Set a number (m) to the real working distance once known.
+  n_poses: 40
+  max_tilt_deg: 30           # board tilt range about its own x and y axes
+  max_offset_frac: 0.25      # lateral shift, as a fraction of the visible field
+  depth_jitter_m: 0.005      # +- along the view axis (stay inside depth of field)
+  hold_s: 1.0                # time each pose is held so several frames render
+  seed: 0

@@ -1,0 +1,22 @@
+# Exact commits, frozen 2026-12-22. Refresh with: bash scripts/freeze_repos.sh
+repositories:
+  python_tools/nrrd_to_adf:
+    type: git
+    url: https://github.com/hisashiishida/nrrd_to_adf.git
+    version: 6d159160c5cc960d2418526bd7a5409f7b8f25b6
+  python_tools/Saint-analysis-utils:
+    type: git
+    url: https://github.com/jabarragann/Saint-analysis-utils.git
+    version: 51afba29982231ddd6bb417ef62b7eca4515fbaf
+  python_tools/saint_phantoms:
+    type: git
+    url: https://github.com/jabarragann/saint_phantoms.git
+    version: a978e5d2525cd38e5597c5f621c634ba56879cdb
+  OpencvCameraCalibration:
+    type: git
+    url: https://github.com/jabarragann/OpencvCameraCalibration.git
+    version: 3354de2cdf46d48c56483425822ee80b1d8b05a5
+  external/FoundationStereo:
+    type: git
+    url: https://github.com/NVlabs/FoundationStereo.git
+    version: 6e8806816b533e4d13ddbb95ffa907b797060a62

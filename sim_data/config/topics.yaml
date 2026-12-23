@@ -1,0 +1,10 @@
+# Topics recorded into each run's rosbag2 (mcap). Names follow AMBF/volumetric_drilling.
+# CHECK on first run with `ros2 topic list` and fix here if a name differs.
+images:
+  left: /ambf/env/cameras/simMicroL/ImageData
+  right: /ambf/env/cameras/simMicroR/ImageData
+drill_pose: /atracsys/drill_marker/measured_cp
+voxels_removed: /ambf/env/plugin/volumetric_drilling/voxels_removed
+volume_info: /ambf/env/plugin/volumetric_drilling/volume_info
+board_pose: /sim_data/charuco_board/pose
+extra: [/clock, /tf, /tf_static]

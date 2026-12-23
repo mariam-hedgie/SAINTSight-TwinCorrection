@@ -4,7 +4,7 @@ __pycache__/
 .venv/
 # Large raw data: not in git (see README "Data")
 C2/
-data/raw/
+data/
 # Local Claude Code overrides
 .claude/settings.local.json
 # Build output if anyone builds in-tree

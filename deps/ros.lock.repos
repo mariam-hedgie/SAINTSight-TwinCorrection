@@ -1,13 +1,9 @@
-# Exact commits known to work together (2026-11-29). Refresh with: bash scripts/freeze_repos.sh
+# Exact commits, frozen 2026-12-22. Refresh with: bash scripts/freeze_repos.sh
 repositories:
   ambf:
     type: git
     url: https://github.com/WPI-AIM/ambf.git
     version: 451a98cf47d9b88a0c21ac0f42e94d8ba90f7ac4
-  saint/volumetric_drilling_saint:
-    type: git
-    url: https://github.com/jabarragann/volumetric_drilling.git
-    version: e243248221098b615df0d9f68a3e11dbae3210a6
   saint/ambf_registration_plugin:
     type: git
     url: https://github.com/LCSR-CIIS/ambf_registration_plugin.git
@@ -16,3 +12,7 @@ repositories:
     type: git
     url: https://github.com/LCSR-CIIS/ambf_tf_plugin.git
     version: 622a43fcc384b3878c8ac26401687ee6e6b8c79a
+  saint/volumetric_drilling_saint:
+    type: git
+    url: https://github.com/jabarragann/volumetric_drilling.git
+    version: 276f316e5f7ae16646e7f2ac35b11bd3cb46ff00

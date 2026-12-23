@@ -1,0 +1,26 @@
+# Simulated stereo microscope rig. Single source of truth for the sim cameras.
+# make_rig.py turns this into adf/microscope_stereo.yaml (what AMBF loads) and
+# a sealed camera_truth.yaml (what only the evaluator may read).
+#
+# Values: Juan's C2 stereo calibration, rectified with flags=0, alpha=0
+# (OpencvCameraCalibration/notes/microscope_calibration_notes.md, 2026-11-17).
+# Checked 2026-12-22 by rerunning his C2 script on C2/data: f 9493.7 px, baseline 26.51 mm.
+# These are the RECTIFIED values, because the sim cameras are parallel and distortion-free.
+# (Raw camera focal length is about 8990 px, with about 3 deg toe-in.)
+# Not modelled: the real rectified pair has d_offs = cx_right - cx_left = about 493 px. Here
+# both principal points are centred, so sim disparity is f*B/Z (about 547 px at 463 mm),
+# above FoundationStereo's 416 px default maximum. Shift the right image before running it.
+image:
+  width: 1920          # same as C2/data images
+  height: 1080
+intrinsics:
+  fy_px: 9523.0        # rectified f. AMBF has one vertical FOV per camera, so fx = fy,
+                       # principal point = image centre, no lens distortion.
+stereo:
+  baseline_m: 0.0266   # Right camera sits this far to the left camera's right.
+clipping:
+  near_m: 0.01
+  far_m: 2.0
+publish_interval: 1    # publish every nth scene update (raise if the VM can't keep up)
+namespace: /ambf/env/
+parent: main_camera    # pose comes from the --cpf camera file (microscope pose for the run)

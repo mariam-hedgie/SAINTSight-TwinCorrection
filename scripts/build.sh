@@ -6,7 +6,8 @@ set -eo pipefail
 source "$(dirname "$0")/config.sh"
 source "/opt/ros/$ROS_DISTRO/setup.bash"
 
-rosdep install --from-paths "$SRC_WS/src" --ignore-src -r -y || true
+rosdep install --from-paths "$SRC_WS/src" --ignore-src -r -y || \
+  echo "WARNING: rosdep could not install every dependency (see above). If the build fails on a missing package, start there." >&2
 
 ARGS=()
 [[ -n "${1:-}" ]] && ARGS=(--packages-up-to "$1")
