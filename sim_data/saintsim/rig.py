@@ -36,7 +36,7 @@ def camera_truth(rig: dict) -> dict:
         # x_right = R x_left + T  (OpenCV stereoCalibrate convention)
         "R": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         "T": [-b, 0.0, 0.0],
-        "note": "Sealed. Only the evaluator may read this file.",
+        "note": "Sealed. For run checks and evaluation only.",
     }
 
 

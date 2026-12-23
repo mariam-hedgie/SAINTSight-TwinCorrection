@@ -5,6 +5,7 @@ The board lies in its own x-y plane, normal +z, centred on its origin. The pose
 sequence keeps the board facing the camera (normal toward the camera) with random
 tilts, like holding the board up vertically in front of the microscope on the bench.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,8 +20,9 @@ def make_texture(cfg: dict, out_png: Path) -> tuple[float, float]:
     import cv2  # opencv-contrib-python, or OpenCV >= 4.7 which has aruco built in
 
     dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, cfg["dictionary"]))
-    board = cv2.aruco.CharucoBoard((cfg["squares_x"], cfg["squares_y"]), cfg["square_m"],
-                                   cfg["marker_m"], dictionary)
+    board = cv2.aruco.CharucoBoard(
+        (cfg["squares_x"], cfg["squares_y"]), cfg["square_m"], cfg["marker_m"], dictionary
+    )
     px = cfg["texture_px_per_square"]
     img = board.generateImage((cfg["squares_x"] * px, cfg["squares_y"] * px), marginSize=0)
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -29,7 +31,7 @@ def make_texture(cfg: dict, out_png: Path) -> tuple[float, float]:
 
 
 def write_plane_obj(width: float, height: float, png_name: str, obj_path: Path) -> None:
-    """Two-triangle textured quad, plus a thin back so it is visible from both sides."""
+    """Two-triangle textured quad, front normal along board +z."""
     w2, h2 = width / 2, height / 2
     mtl = obj_path.with_suffix(".mtl")
     mtl.write_text(f"newmtl board\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nmap_Kd {png_name}\n")
@@ -50,8 +52,10 @@ def board_adf(mesh_dir: str, mesh_file: str) -> dict:
         "mass": 0.0,
         "inertia": {"ix": 0.0, "iy": 0.0, "iz": 0.0},
         "scale": 1.0,
-        "location": {"position": {"x": 0.0, "y": 0.0, "z": 0.0},
-                     "orientation": {"r": 0.0, "p": 0.0, "y": 0.0}},
+        "location": {
+            "position": {"x": 0.0, "y": 0.0, "z": 0.0},
+            "orientation": {"r": 0.0, "p": 0.0, "y": 0.0},
+        },
         "passive": True,
         "visible": True,
         "collision groups": [],
@@ -78,8 +82,10 @@ def camera_pose_from_cpf(cpf_yaml: Path) -> tuple[np.ndarray, np.ndarray, np.nda
     return p, fwd, up / np.linalg.norm(up), float(np.linalg.norm(look - p))
 
 
-def calib_poses(cam_p, cam_fwd, cam_up, seq: dict, field_w_m: float, field_h_m: float) -> np.ndarray:
-    """(N, 7) world poses x,y,z,qx,qy,qz,qw of the board for a calibration run."""
+def calib_poses(
+    cam_p, cam_fwd, cam_up, seq: dict, field_w_m: float, field_h_m: float
+) -> np.ndarray:
+    """(N, 7) camera-parent poses x,y,z,qx,qy,qz,qw of the board for a calibration run."""
     rng = np.random.default_rng(seq["seed"])
     right = np.cross(cam_fwd, cam_up)
     # Board frame facing the camera: board +z toward camera, board +y along camera up.
@@ -96,3 +102,66 @@ def calib_poses(cam_p, cam_fwd, cam_up, seq: dict, field_w_m: float, field_h_m: 
         p = cam_p + (seq["working_distance_m"] + dz) * cam_fwd + off[0] * right + off[1] * cam_up
         out.append(np.concatenate([p, Rotation.from_matrix(R).as_quat()]))
     return np.asarray(out)
+
+
+def world_poses(cpf, adf, rig, board):
+    """N×7 W_T_board rows in m, xyzw. Reject corners outside either ideal image."""
+    from .landmarks import volume_pose
+
+    p, fwd, up, dist = camera_pose_from_cpf(cpf)
+    right = np.cross(fwd, up)
+    seq = board["calib_sequence"].copy()
+    n = seq["n_poses"]
+    z = seq["working_distance_m"] or dist
+    seq.update(working_distance_m=z, n_poses=20 * n)
+    pixels = np.array([rig["image"][key] for key in ("width", "height")])
+    focal = rig["intrinsics"]["fy_px"]
+    baseline = rig["stereo"]["baseline_m"]
+    # Centre the sampled field on the stereo midpoint.
+    candidates = calib_poses(p + right * baseline / 2, fwd, up, seq, *(pixels * z / focal))
+    half = board["square_m"] * np.array([board["squares_x"], board["squares_y"]]) / 2
+    corners = np.array([[i * half[0], j * half[1], 0.0] for i in (-1, 1) for j in (-1, 1)])
+    T = volume_pose(adf)
+    rotation = Rotation.from_matrix(T[:3, :3])
+    out = []
+    for pose in candidates:
+        R = Rotation.from_quat(pose[3:])
+        xyz = (R.apply(corners) + pose[:3] - p) @ np.stack([right, -up, fwd]).T
+        if (xyz[:, 2] <= rig["clipping"]["near_m"]).any() or (
+            xyz[:, 2] >= rig["clipping"]["far_m"]
+        ).any():
+            continue
+        uv = (xyz[None, :, :2] - np.array([[[0, 0]], [[baseline, 0]]])) * focal / xyz[
+            None, :, 2:
+        ] + pixels / 2
+        if np.all((uv >= 2) & (uv < pixels - 2)):
+            out.append(np.r_[rotation.apply(pose[:3]) + T[:3, 3], (rotation * R).as_quat()])
+        if len(out) == n:
+            return np.array(out)
+    raise ValueError("Insufficient stereo board coverage. Check distance, board size and rig.")
+
+
+def build_board(folder, cpf, adf, rig, board):
+    """Write board assets and W poses (m, xyzw) into an external run folder."""
+    from .poses_csv import write_poses
+
+    folder = Path(folder)
+    poses = world_poses(cpf, adf, rig, board)
+    w, h = make_texture(board, folder / "charuco_board.png")
+    write_plane_obj(w, h, "charuco_board.png", folder / "charuco_board.obj")
+    model = board_adf(str(folder.resolve()) + "/", "charuco_board.obj")
+    (folder / "charuco_board.yaml").write_text(
+        "# AMBF Version: (0.1)\n" + yaml.safe_dump(model, sort_keys=False)
+    )
+    write_poses(folder / "calib_poses.csv", poses)
+
+
+def calibration_view(source, destination, lift_m):
+    """Translate the calibration-only CPF along camera up in volume coordinates, m."""
+    view = yaml.safe_load(Path(source).read_text())
+    _, _, up, _ = camera_pose_from_cpf(source)
+    for key in ("location", "look at"):
+        point = view["main_camera"][key]
+        for axis, step in zip("xyz", up * lift_m):
+            point[axis] += float(step)
+    Path(destination).write_text(yaml.safe_dump(view, sort_keys=False))

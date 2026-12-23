@@ -1,5 +1,8 @@
-# Extra Python packages for sim_data (on top of the repo requirements.txt).
-# ROS-side pieces (rclpy, rosbag2_py, rosbag2_storage_mcap) come from ROS 2 Jazzy:
-#   sudo apt install ros-jazzy-rosbag2-storage-mcap
-opencv-contrib-python>=4.8   # aruco/ChArUco
+# Install after the workspace requirements. ROS 2 and MCAP come from Jazzy.
+numpy>=1.26,<2
+scipy
+pyyaml
+opencv-contrib-python>=4.8,<4.12
+matplotlib>=3.7
+Pillow
 pytest

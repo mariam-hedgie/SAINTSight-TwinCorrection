@@ -1,56 +1,58 @@
 #!/usr/bin/env python3
-"""Calibration bag -> left_XXXX.png / right_XXXX.png pairs (same naming as C2/data).
+"""Export the closest stereo pair to each board hold midpoint with bounded RAM."""
 
-Takes one stereo pair per held board pose: the pair closest in time to the middle of
-each hold, so the board is still. Pairs are matched by header stamp (tolerance --tol).
-
-  python3 sim_data/scripts/export_calib_images.py <calib_dir>
-"""
 import argparse
 import sys
 from pathlib import Path
 
-import numpy as np
+import cv2
 import yaml
 
-HERE = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(HERE))
-from saintsim.bag import read_messages, stamp_s, image_to_numpy  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from saintsim.bag import image_to_numpy, read_messages, stamp_s, stereo_pairs
+from saintsim.paths import external
 
-ap = argparse.ArgumentParser()
-ap.add_argument("calib_dir", type=Path)
-ap.add_argument("--tol", type=float, default=0.005, help="max left/right stamp gap, s")
-a = ap.parse_args()
-import cv2  # noqa: E402
 
-t = yaml.safe_load((HERE / "config/topics.yaml").read_text())
-L, R, B = t["images"]["left"], t["images"]["right"], t["board_pose"]
-lefts, rights, board_changes, last = {}, {}, [], None
-for topic, msg, _ in read_messages(a.calib_dir / "bag", [L, R, B]):
-    if topic == B:
-        key = (msg.pose.position.x, msg.pose.position.y, msg.pose.position.z)
-        if key != last:
-            board_changes.append(stamp_s(msg)); last = key
-    else:
-        (lefts if topic == L else rights)[stamp_s(msg)] = msg
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("calib_dir", type=external)
+    ap.add_argument("--tol", type=float, default=0.005)
+    a = ap.parse_args()
+    folder = a.calib_dir
+    topics = yaml.safe_load((folder / "topics.yaml").read_text())
+    hold = yaml.safe_load((folder / "charuco.yaml").read_text())["calib_sequence"]["hold_s"]
+    bag = folder / "bag"
+    starts = []
+    last = None
+    for _, msg, _ in read_messages(bag, [topics["board_pose"]]):
+        if msg.pose != last:
+            starts.append(stamp_s(msg))
+            last = msg.pose
+    if len(starts) < 2:
+        sys.exit("Board pose never changed")
+    out = external(folder / "images")
+    out.mkdir(exist_ok=False)
+    pairs = iter(stereo_pairs(read_messages(bag, list(topics["images"].values())), topics, a.tol))
+    current = next(pairs, None)
+    n = 0
+    for start, end in zip(starts, starts[1:] + [starts[-1] + hold]):
+        best = None
+        while current and min(current[:2]) < end:
+            tl, tr, lm, rm = current
+            if start < min(tl, tr) and max(tl, tr) < end:
+                diff = abs(tl - (start + end) / 2)
+                if best is None or diff < best[0]:
+                    best = diff, lm, rm
+            current = next(pairs, None)
+        if best:
+            for side, msg in zip(("left", "right"), best[1:]):
+                if not cv2.imwrite(str(out / f"{side}_{n:04d}.png"), image_to_numpy(msg)):
+                    raise OSError("Image write failed")
+            n += 1
+    print(f"Exported {n}/{len(starts)} holds into {out}")
+    if not n:
+        sys.exit("No matching pairs")
 
-if len(board_changes) < 2:
-    sys.exit("Board pose never changed in the bag; check the board topic.")
-r_stamps = np.array(sorted(rights))
-out = a.calib_dir / "images"
-out.mkdir(exist_ok=True)
-n = 0
-ends = board_changes[1:] + [board_changes[-1] + (board_changes[-1] - board_changes[-2])]
-for start, end in zip(board_changes, ends):
-    mid = 0.5 * (start + end)
-    cands = [s for s in lefts if start < s < end]
-    if not cands:
-        continue
-    sl = min(cands, key=lambda s: abs(s - mid))
-    sr = r_stamps[np.argmin(np.abs(r_stamps - sl))]
-    if abs(sr - sl) > a.tol:
-        continue
-    cv2.imwrite(str(out / f"left_{n:04d}.png"), image_to_numpy(lefts[sl]))
-    cv2.imwrite(str(out / f"right_{n:04d}.png"), image_to_numpy(rights[sr]))
-    n += 1
-print(f"{n} stereo pairs -> {out} (of {len(board_changes)} board poses)")
+
+if __name__ == "__main__":
+    main()

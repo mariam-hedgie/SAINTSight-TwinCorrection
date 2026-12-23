@@ -1,65 +1,94 @@
 #!/usr/bin/env python3
-"""Publish a pose CSV (x,y,z,qx,qy,qz,qw) as PoseStamped at 100 Hz, like the upstream
-replay script, but with a configurable topic and an optional hold per row (used to
-keep each calibration board pose still for several rendered frames).
+"""Replay W_T_marker or W_T_board (m, xyzw) by elapsed seconds with system-time ROS headers."""
 
-  python3 sim_data/scripts/publish_poses.py motion.csv --topic /atracsys/drill_marker/measured_cp
-  python3 sim_data/scripts/publish_poses.py calib_poses.csv --topic /sim_data/charuco_board/pose --hold 1.0
-"""
 import argparse
 import sys
+import time
 from pathlib import Path
 
-import rclpy
-from geometry_msgs.msg import PoseStamped
-from rclpy.node import Node
+import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from saintsim.poses_csv import read_poses, PERIOD_S  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from saintsim.paths import external
+from saintsim.poses_csv import PERIOD_S, read_timed
+
+SERVICE = "/ambf/env/volumetric_drilling/save_volume"
 
 
-class PosePublisher(Node):
-    def __init__(self, rows, topic, frame_id, hold_ticks, start_delay_s):
-        super().__init__("sim_data_pose_publisher")
-        self.pub = self.create_publisher(PoseStamped, topic, 10)
-        self.rows, self.hold, self.frame_id = rows, hold_ticks, frame_id
-        self.tick, self.delay_ticks = 0, int(start_delay_s / PERIOD_S)
-        self.create_timer(PERIOD_S, self.on_timer)
-        self.get_logger().info(f"{len(rows)} poses -> {topic} (hold {hold_ticks} ticks)")
+def snapshot(node, path):
+    """Block until a complete volume has been written to an absolute external path."""
+    import rclpy
+    from volumetric_drilling_msgs.srv import SaveVolume
 
-    def on_timer(self):
-        i = (self.tick - self.delay_ticks) // self.hold
-        self.tick += 1
-        if i < 0:
-            i = 0
-        if i >= len(self.rows):
-            self.get_logger().info("done")
-            raise SystemExit
-        x, y, z, qx, qy, qz, qw = self.rows[i]
-        m = PoseStamped()
-        m.header.stamp = self.get_clock().now().to_msg()  # CHECK: use_sim_time if AMBF publishes /clock
-        m.header.frame_id = self.frame_id
-        m.pose.position.x, m.pose.position.y, m.pose.position.z = x, y, z
-        m.pose.orientation.x, m.pose.orientation.y = qx, qy
-        m.pose.orientation.z, m.pose.orientation.w = qz, qw
-        self.pub.publish(m)
+    if path.exists():
+        raise FileExistsError(path)
+    client = node.create_client(SaveVolume, SERVICE)
+    if not client.wait_for_service(timeout_sec=30):
+        raise RuntimeError(f"Missing {SERVICE}")
+    future = client.call_async(SaveVolume.Request(output_dir=str(path)))
+    rclpy.spin_until_future_complete(node, future, timeout_sec=180)
+    result = future.result()
+    if (
+        not result
+        or not result.success
+        or not result.num_slices
+        or len(list(path.glob("plane*.png"))) != result.num_slices
+    ):
+        raise RuntimeError(f"Incomplete snapshot {path}: {result}")
+    print(result.message)
+
+
+def schedule(t, hold):
+    """Elapsed seconds and row indices. Re-publish stationary board poses during each hold."""
+    if hold > 0:
+        ticks = max(1, round(hold / PERIOD_S))
+        return np.arange(len(t) * ticks) * (hold / ticks), np.repeat(np.arange(len(t)), ticks)
+    return t - t[0], np.arange(len(t))
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("csv", type=Path)
     ap.add_argument("--topic", default="/atracsys/drill_marker/measured_cp")
     ap.add_argument("--frame-id", default="atracsys")
-    ap.add_argument("--hold", type=float, default=0.0, help="seconds to hold each row")
-    ap.add_argument("--start-delay", type=float, default=2.0, help="hold first row before moving")
-    a, _ = ap.parse_known_args()
-    rclpy.init(args=sys.argv)
-    hold = max(1, int(round(a.hold / PERIOD_S)))
-    node = PosePublisher(read_poses(a.csv), a.topic, a.frame_id, hold, a.start_delay)
+    ap.add_argument("--hold", type=float, default=0.0)
+    ap.add_argument(
+        "--start-delay", type=float, default=2.0, help="silent seconds before the first pose"
+    )
+    ap.add_argument("--snapshots", type=external)
+    a = ap.parse_args()
+    import rclpy
+    from geometry_msgs.msg import PoseStamped
+
+    t, poses = read_timed(a.csv)
+    elapsed, indices = schedule(t, a.hold)
+    rclpy.init(args=[])
+    node = rclpy.create_node("sim_data_pose_publisher")
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, SystemExit):
-        pass
+        pub = node.create_publisher(PoseStamped, a.topic, 10)
+        deadline = time.monotonic() + 30
+        while pub.get_subscription_count() < 1:
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"No subscriber on {a.topic}")
+            time.sleep(0.1)
+        time.sleep(a.start_delay)
+        if a.snapshots:
+            snapshot(node, a.snapshots / "before")
+        start = time.monotonic()
+        for due, i in zip(elapsed, indices):
+            time.sleep(max(0.0, start + due - time.monotonic()))
+            x, y, z, qx, qy, qz, qw = poses[i].tolist()
+            msg = PoseStamped()
+            msg.header.frame_id = a.frame_id
+            msg.header.stamp = node.get_clock().now().to_msg()
+            msg.pose.position.x, msg.pose.position.y, msg.pose.position.z = x, y, z
+            q = msg.pose.orientation
+            q.x, q.y, q.z, q.w = qx, qy, qz, qw
+            pub.publish(msg)
+        time.sleep(3.0)
+        if a.snapshots:
+            snapshot(node, a.snapshots / "after")
+        print("done")
     finally:
         node.destroy_node()
         if rclpy.ok():

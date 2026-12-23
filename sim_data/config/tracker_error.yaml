@@ -1,0 +1,19 @@
+# Sizes are in mm. No physical noise scale or freeplay model chosen yet.
+pivot:
+  enabled: false
+  seed: 11
+  offset_mm: [0, 0, 0]  # fixed marker-body vector, independent of the seed
+registration:
+  enabled: false
+  seed: 22
+  count: 1
+  sigma_mm: null       # standard deviation per W coordinate
+  attempt: 3
+  ids: [F_01, F_03, F_05, F_07, F_08, F_14]
+  # For P1 set --landmarks to the paired registration_output.json file.
+freeplay:
+  enabled: false
+  seed: 33
+  model: null
+  size_mm: null
+  axis_marker: null    # verified unit direction in the marker body frame

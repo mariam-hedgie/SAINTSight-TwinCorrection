@@ -21,6 +21,6 @@ stereo:
 clipping:
   near_m: 0.01
   far_m: 2.0
-publish_interval: 1    # publish every nth scene update (raise if the VM can't keep up)
+publish_interval: 3    # publish every nth scene update (raise if the VM can't keep up)
 namespace: /ambf/env/
 parent: main_camera    # pose comes from the --cpf camera file (microscope pose for the run)

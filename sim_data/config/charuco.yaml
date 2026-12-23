@@ -8,6 +8,7 @@ dictionary: DICT_4X4_250
 texture_px_per_square: 120
 # Calibration sequence (board poses in front of the microscope; camera pose from the --cpf file)
 calib_sequence:
+  rig_lift_m: 0.12           # Translate cameras and board along camera up, clear of the phantom.
   working_distance_m: null   # null = distance from camera to its look-at point in the --cpf file.
                              # Set a number (m) to the real working distance once known.
   n_poses: 40

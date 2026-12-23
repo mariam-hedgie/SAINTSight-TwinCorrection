@@ -1,6 +1,6 @@
 # Simulated stereo data for twin correction (design draft)
 
-Status: DRAFT, 2026-12-10. Decisions 1-6 picked by Mariam on 12-10; nothing committed.
+Original design draft. See [README.md](README.md) for the current week 1 commands.
 
 ## Goal
 
@@ -44,7 +44,7 @@ so the vision-based twin correction can be scored against GT before the physical
 2. Cameras [decided]: new stereo ADF matching the real microscope (1920x1080, the same
    sensor size as C2 images; baseline and focal from Juan's C2 calibration once we read it).
    True intrinsics/extrinsics go only to `runs/<run_id>/sealed/camera_truth.yaml`, which the
-   correction code must not read (only the evaluator does).
+   correction code must not read (only validation and scoring tools do).
 3. Calibration [decided]: virtual ChArUco board ADF (textured plane, vertical), moved through
    a set of poses in a separate "calib" run; images saved like `C2/data/left_XXXX.png`.
 4. GT frame [decided]: phantom (volume) frame, meters. point = R_vol * ((idx + 0.5) * dims /
@@ -57,23 +57,24 @@ so the vision-based twin correction can be scored against GT before the physical
 
 ## Run folder layout
 
-Outside the repo, in `<lab folder>/data/sim/` (override with `$SIM_OUT`).
+Outside the repo, in `$SIM_OUT` (default `~/saint_runs/sim`).
 
 ```
 runs/<run_id>/
-  meta_gt.yaml, meta_baseline.yaml   launch indices, camera file, git commits
-  motion_true.csv, motion_tracker.csv
+  meta.yaml, tf.yaml, camera.yaml, topics.yaml   run settings and provenance
+  motion_true.csv
   bag/                   rosbag2 (mcap): stereo images, drill pose, voxels_removed, volume_info
-  sealed/camera_truth.yaml   true K, D, R, T (evaluator only)
+  sealed/camera_truth.yaml, sealed/camera_info/   validation only
+  before/, after/         optional saved PNG stacks
   gt/removed_voxels.npz  per-event: stamp, indices, points_phantom (N x 3, m)
   gt/removed_cumulative.ply
-  baseline/              run B outputs (twin removed voxels)
+  baseline/<variant>/    motion_tracker.csv, sealed/error_truth.yaml, meta.yaml, bag/, gt/, snapshots
 calib/<calib_id>/bag/, images/left_XXXX.png, right_XXXX.png, sealed/camera_truth.yaml
 ```
 
 ## Who writes what
 
-Scaffold (Claude, for review): camera and board ADFs, launch helper script, recorder node,
+Scaffold for review includes camera and board ADFs, launch helper script, recorder node,
 motion generator, exporter (voxel index -> phantom-frame cloud), evaluator harness, run layout.
 
 Mariam's parts (stubs in `sim_data/your_parts/`, marked `# YOUR PART`):
@@ -88,4 +89,4 @@ Mariam's parts (stubs in `sim_data/your_parts/`, marked `# YOUR PART`):
 - Does the plugin's voxel index map to voxel centres with origin at the volume corner? Check
   with a one-voxel test before trusting GT.
 - Rendering speed at 1920x1080 in the VM (may need lower publish rate or 960x540 for drafts).
-- Sim timestamps: use sim time on all topics so images and voxels line up.
+- Keep use_sim_time off and verify overlap of system-time headers in the VM.
