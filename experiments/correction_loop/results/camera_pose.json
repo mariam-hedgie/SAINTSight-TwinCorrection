@@ -1,0 +1,8 @@
+{
+  "note": "Provisional microscope pose for P1 recording 20261014_175256, video 84 s onward. Maps tracker/sim-world points (mm) into the left rectified camera frame (mm): p_cam = R p_world + t. From tip fit, not a hand-eye calibration.",
+  "R_world_to_cam": [[0.0334, 0.037, -0.9988], [-0.9889, 0.1463, -0.0276], [0.1451, 0.9885, 0.0415]],
+  "t_mm": [27.2, -114.4, 404.5],
+  "burr_to_tracked_tip_length_mm": 2.2,
+  "video_to_bag_offset_s": -0.10,
+  "inliers": "71 of 76 frames within 3 mm; rms 1.36 mm, median 1.23 mm (61 of 76 within 2 mm, rms 1.18 mm)"
+}

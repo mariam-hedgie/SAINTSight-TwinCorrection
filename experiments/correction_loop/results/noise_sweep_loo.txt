@@ -1,0 +1,24 @@
+## sigma 0.1 keep 0.3
+mean residual 0.42 mm (injected 1.00 mm)
+## sigma 0.2 keep 0.3
+mean residual 0.35 mm (injected 1.00 mm)
+## sigma 0.3 keep 0.3
+mean residual 0.33 mm (injected 1.00 mm)
+## sigma 0.5 keep 0.3
+mean residual 0.30 mm (injected 1.00 mm)
+## sigma 0.75 keep 0.3
+mean residual 0.25 mm (injected 1.00 mm)
+## sigma 1.0 keep 0.3
+mean residual 0.24 mm (injected 1.00 mm)
+## sigma 0.1 keep 0.05
+mean residual 0.34 mm (injected 1.00 mm)
+## sigma 0.2 keep 0.05
+mean residual 0.36 mm (injected 1.00 mm)
+## sigma 0.3 keep 0.05
+mean residual 0.36 mm (injected 1.00 mm)
+## sigma 0.5 keep 0.05
+mean residual 0.35 mm (injected 1.00 mm)
+## sigma 0.75 keep 0.05
+mean residual 0.36 mm (injected 1.00 mm)
+## sigma 1.0 keep 0.05
+mean residual 0.36 mm (injected 1.00 mm)
