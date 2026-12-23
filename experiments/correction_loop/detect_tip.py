@@ -102,15 +102,57 @@ def detect(folder, calib, min_height=6.0, hand_height=35.0, seed=0, exclude=None
     base = pts[~far].mean(0)
     axis = tip - base
     axis /= np.linalg.norm(axis)
-    out.update(ok=True, tip_mm=tip, axis=axis, tip_px=(tx / SCALE, ty / SCALE), obj=obj, hand_c=hc,
+    base_px = (xs[~far].mean() / SCALE, ys[~far].mean() / SCALE)
+    out.update(ok=True, tip_mm=tip, axis=axis, base_px=base_px, tip_px=(tx / SCALE, ty / SCALE), obj=obj, hand_c=hc,
                tip_height=float(np.nanmedian(height[ys[near], xs[near]])), area=int(obj.sum()))
+    b = find_burr(out, P, height)
+    out["burr"] = b
     return out
+
+
+def find_burr(res, P, height):
+    """The dark burr ball just beyond the end of the nose, along the drill direction in the image.
+    Returns (centre pixel in half-res, 3D point mm) or None."""
+    small, (tx, ty) = res["small"], (res["tip_px"][0] * SCALE, res["tip_px"][1] * SCALE)
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    d2 = np.array([tx, ty]) - np.array(res["base_px"]) * SCALE
+    d2 /= np.linalg.norm(d2) + 1e-9
+    yy, xx = np.mgrid[0:gray.shape[0], 0:gray.shape[1]]
+    s_ = (xx - tx) * d2[0] + (yy - ty) * d2[1]
+    perp = np.abs(-(xx - tx) * d2[1] + (yy - ty) * d2[0])
+    band = (s_ > -12) & (s_ < 80) & (perp < 30)
+    # The burr is a 3.6 mm ball: about 10 px per mm at half resolution, radius 14 to 22 px.
+    circles = cv2.HoughCircles(cv2.GaussianBlur(gray, (5, 5), 0), cv2.HOUGH_GRADIENT, dp=1, minDist=10,
+                               param1=80, param2=14, minRadius=14, maxRadius=22)
+    if circles is None:
+        return None
+    best = None
+    for cx, cy, r in circles[0]:
+        ix, iy = int(round(cx)), int(round(cy))
+        if not (0 <= iy < band.shape[0] and 0 <= ix < band.shape[1]) or not band[iy, ix]:
+            continue
+        score = (cx - tx) * d2[0] + (cy - ty) * d2[1]  # farther along the drill direction is the burr
+        if best is None or score > best[0]:
+            best = (score, cx, cy, r)
+    if best is None:
+        return None
+    _, cx, cy, r = best
+    m = (xx - cx) ** 2 + (yy - cy) ** 2 < (0.6 * r) ** 2
+    pts = P[m]
+    pts = pts[np.isfinite(pts).all(1)]
+    if len(pts) < 30:
+        return None
+    return (cx / SCALE, cy / SCALE), np.median(pts, axis=0), m
 
 
 def overlay(res):
     im = res["small"].copy()
     m = res["obj"] if res["ok"] else res["tool"].astype(bool)
     im[m] = (0.6 * im[m] + 0.4 * np.array([0, 255, 255])).astype(np.uint8)
+    if res["ok"] and res.get("burr"):
+        (bx, by), _, bm = res["burr"]
+        im[bm] = (0.5 * im[bm] + 0.5 * np.array([255, 0, 255])).astype(np.uint8)
+        cv2.circle(im, (int(bx * SCALE), int(by * SCALE)), 6, (255, 0, 0), -1)
     if res["ok"]:
         tx, ty = (int(round(v * SCALE)) for v in res["tip_px"])
         cv2.circle(im, (tx, ty), 10, (0, 0, 255), 2)
@@ -138,10 +180,11 @@ def main():
             Path(a.overlay_dir).mkdir(parents=True, exist_ok=True)
             cv2.imwrite(f"{a.overlay_dir}/{d.name}.png", overlay(r))
         if r["ok"]:
-            rows.append([t, *r["tip_mm"], *r["axis"], *r["tip_px"], r["tip_height"], r["area"], r["floor_frac"]])
+            bm = r["burr"][1] if r["burr"] else [np.nan] * 3
+            rows.append([t, *r["tip_mm"], *r["axis"], *r["tip_px"], r["tip_height"], r["area"], r["floor_frac"], *bm])
         print(f"{d.name}: {'tip ' + str(np.round(r['tip_mm'], 1)) + ' h=%.1f' % r['tip_height'] if r['ok'] else 'no tip'}")
     np.savez(a.out_npz, rows=np.array(rows),
-             cols=["t", "x", "y", "z", "ax", "ay", "az", "u", "v", "height", "area", "floor_frac"])
+             cols=["t", "x", "y", "z", "ax", "ay", "az", "u", "v", "height", "area", "floor_frac", "bx", "by", "bz"])
 
 
 if __name__ == "__main__":

@@ -97,15 +97,45 @@ So the camera pose has to be estimated. Two options that use data already here: 
 
 ## Next
 
-1. Estimate the camera pose (see above) and bring the cloud into the volume frame.
+1. Bring the cloud into the volume frame with `results/camera_pose.json` and the phantom registration. Needs Mariam's frame conventions (is the sim world the tower marker frame, voxel index origin and flip, units).
 2. Cut out the cavity: stone-surface plane minus the points that sit below it, with the drill and hand masked.
 3. Swap that cloud in for `fake_stereo` in `correct.py` and sweep noise.
 
-## Camera pose from the drill tip (2026-12-21, in progress)
+## Camera pose from the drill tip (2026-12-22)
 
-Scripts: `batch_stereo.py` (stereo on every 2 s of the video), `tracker_tips.py` (tip from marker pose + pivot), `detect_tip.py` (auto tip), `fit_camera_pose.py` (RANSAC rigid fit with a nose-to-burr length), `camera_motion_check.py`.
+Scripts: `batch_stereo.py` (stereo on frames of the video), `tracker_tips.py` (tip from marker pose and pivot), `detect_tip.py` (auto tip and burr ball), `fit_camera_pose.py` (RANSAC rigid fit), `camera_motion_check.py`. Result in `results/camera_pose.json`.
 
-- **Detection works** in the drilling frames (about 100 to 226 s): the end of the drill nose is found, the burr sits about 2 mm beyond it. It fails when no drill is in view and sometimes when a hand or marker arm dominates (about 69 of 120 frames give a tip, not all right).
-- **The camera moved.** Floor distance is 457 mm up to 72 s, then 469 mm from 80 s on, and the view shifts by tens of pixels. Fit only frames after about 84 s. (Frames before 72 s are a different pose.)
-- **The fit is not good enough yet.** After 84 s: 33 of 69 frames within 3 mm, rms 2.07 mm, L 2.1 mm. The offset scan is flat, so time sync is not resolved at 2 s sampling. The tracker tip only spans about 14 x 5 x 6 mm, so rotation is weakly constrained. A 2 mm residual is larger than the 1 mm errors being corrected.
-- Not done: denser frames, detecting the burr ball directly, applying the pose to the cavity cloud.
+- **The camera moved** between about 72 s and 80 s (floor distance 457 mm, then 469 mm; the view shifts). Only frames from 84 s on are fitted, as one pose. The 60 to 72 s frames belong to another pose.
+- **Burr detection** (a Hough circle of 14 to 22 px radius just beyond the end of the nose) finds the ball in 76 of 138 frames with a tip, by eye right on the ball in the frames I checked. The rest fall back to nothing and are dropped.
+- **Video to bag offset.** Scanning it with 1 s frame spacing gives a clear peak around -0.08 to -0.10 s (72 of 76 frames inside 3 mm), not the +0.03 s taken from the calibration writeup. The earlier 2 s spacing could not resolve it.
+
+| Fit (frames from 84 s) | Frames used | Inliers within 3 mm | rms of inliers |
+|---|---|---|---|
+| nose end, offset +0.03 s (before) | 69 | 33 | 2.07 mm |
+| nose end, 1 s frames, offset +0.03 s | 138 | 62 | 2.02 mm |
+| burr ball, offset +0.03 s | 76 | 62 | 1.52 mm |
+| burr ball, offset -0.10 s | 76 | 71 | 1.36 mm (median 1.23) |
+| burr ball, offset -0.10 s, 2 mm limit | 76 | 61 | 1.18 mm |
+
+Tracked tip to detected burr centre: 2.2 mm along the drill axis (so the pivot tip is not the ball centre).
+
+What this does and does not say:
+- **Not sub-millimetre.** Typical residual is 1 to 1.4 mm, with many frames at 0.2 to 0.8 mm (115 to 150 s) and a few bad ones (190 s, 205 to 206 s at 11 to 14 mm, probably a wrong detection).
+- **Part of the residual is the thing being measured.** The tracked tip carries the pivot error, the registration error and freeplay, so a perfect camera pose would still leave about the size of the pivot error. Using this pose to find a 1 mm pivot error from real clouds is therefore circular at the 1 mm level.
+- **Tracked tip spread is small** (std 13 x 3.5 x 5 mm), so the rotation is weakly constrained. Treat the pose as provisional.
+- Needs checking: the 1 mm frame spacing, and whether the offset really is negative (sign convention of bag time vs video time).
+
+## Hand-eye data (asked Juan, 2026-12-22)
+
+There is no microscope plus tracker hand-eye capture. Juan only has ChArUco datasets under the microscope (intrinsics and baseline). Farouk's 3D printed rig for tracked microscope capture is not finished; once it is, microscope and Atracsys data can be collected and `HandEye.py` (setup B) in `OpencvCameraCalibration` can give `T_tracker_cam` directly. Until then the camera pose comes from the drill tip (and phantom) in the recording, as above. Treat that pose as provisional.
+
+## Noise sweep (2026-12-22)
+
+Leave-one-out estimate of the pivot error from a noisy cavity cloud on the six 1 mm runs, with J refitted without the tested case (`sweep_noise.sh`, `results/noise_sweep_loo.txt`). Mean remaining pivot error, injected 1.00 mm:
+
+| Cloud noise sigma (mm) | 0.1 | 0.2 | 0.3 | 0.5 | 0.75 | 1.0 |
+|---|---|---|---|---|---|---|
+| 30% of points kept | 0.42 | 0.35 | 0.33 | 0.30 | 0.25 | 0.24 |
+| 5% of points kept | 0.34 | 0.36 | 0.36 | 0.35 | 0.36 | 0.36 |
+
+The remaining error does not grow with noise up to 1 mm. With thousands of points, random noise averages out of the translation estimate, so the 0.25 to 0.4 mm floor is the model: the cavity does not just shift (its volume changes about 20%), and J is fitted from the same simulator. Bias in depth (the weak axis for stereo) was not simulated and would behave differently from random noise. Only the offline estimate was swept; closed-loop Dice was run at 0.2 mm only.
