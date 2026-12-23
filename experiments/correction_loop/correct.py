@@ -64,11 +64,13 @@ def cavity_surface(gone, anatomy, spacing):
     return np.argwhere(shell & kept) * spacing
 
 
-def fake_stereo(points, sigma_mm, keep, rng):
-    """Measured cloud stand-in: random subsample plus Gaussian noise."""
+def fake_stereo(points, sigma_mm, keep, rng, bias_mm=(0.0, 0.0, 0.0)):
+    """Measured cloud stand-in: random subsample, Gaussian noise, and an optional rigid bias
+    (volume-frame mm). The bias stands for a camera pose error or a stereo depth offset: the
+    whole cloud sits that far from where it should, which noise averaging cannot remove."""
     n = max(1, int(len(points) * keep))
     pts = points[rng.choice(len(points), n, replace=False)]
-    return pts + rng.normal(0, sigma_mm, pts.shape)
+    return pts + rng.normal(0, sigma_mm, pts.shape) + np.asarray(bias_mm, float)
 
 
 def register_translation(src, dst, iters=50, trim=0.9):
@@ -150,7 +152,7 @@ def cmd_estimate(a):
     rng = np.random.default_rng(a.seed)
     twin = cavity_surface(removed_mask(a.twin, anatomy), anatomy, spacing)
     truth = cavity_surface(removed_mask(a.measured, anatomy), anatomy, spacing)
-    meas = fake_stereo(truth, a.sigma, a.keep, rng)
+    meas = fake_stereo(truth, a.sigma, a.keep, rng, a.bias)
     d_hat, t, rms, pin = estimate(twin, meas, J)
     applied = np.array(a.applied, float)
     fix = applied - d_hat
@@ -177,7 +179,7 @@ def cmd_loo(a):
         ests = []
         for k in range(a.trials):
             rng = np.random.default_rng(k)
-            d_hat = estimate(twin, fake_stereo(truth, a.sigma, a.keep, rng), J)[0]
+            d_hat = estimate(twin, fake_stereo(truth, a.sigma, a.keep, rng, a.bias), J)[0]
             ests.append(d_hat)
         m = np.mean(ests, 0)
         res = np.linalg.norm(v - m)
@@ -197,7 +199,7 @@ def cmd_plan(a):
         applied = np.array(json.loads(a.applied)[name], float)
         J = fit_jacobian(a.runs, anatomy, spacing, skip=(name,))
         twin = cavity_surface(removed_mask(twin_dir, anatomy), anatomy, spacing)
-        meas = fake_stereo(truth, a.sigma, a.keep, np.random.default_rng(a.seed))
+        meas = fake_stereo(truth, a.sigma, a.keep, np.random.default_rng(a.seed), a.bias)
         d_hat = estimate(twin, meas, J)[0]
         fix = applied - d_hat
         print(f"{name} {fix[0]:.3f} {fix[1]:.3f} {fix[2]:.3f}  # applied {applied}, est {np.round(d_hat, 2)}")
@@ -228,6 +230,8 @@ def main():
             p.add_argument("--sigma", type=float, default=0.2, help="cloud noise, mm")
             p.add_argument("--keep", type=float, default=0.3, help="fraction of surface points kept")
             p.add_argument("--seed", type=int, default=0)
+            p.add_argument("--bias", type=float, nargs=3, default=(0.0, 0.0, 0.0),
+                           help="rigid bias of the measured cloud, volume-frame mm (pose or depth error)")
         if name == "loo":
             p.add_argument("--trials", type=int, default=5)
             p.add_argument("--strict", action="store_true", help="refit J without the tested case")

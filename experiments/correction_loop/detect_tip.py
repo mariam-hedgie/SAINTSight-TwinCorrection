@@ -50,7 +50,7 @@ def fit_floor(P, rng, iters=200, tol=1.5):
         n = -n
     inl = pts[np.abs((pts - p0) @ n) < tol]
     c = inl.mean(0)
-    n = np.linalg.svd(inl - c)[2][2]
+    n = np.linalg.svd(inl - c, full_matrices=False)[2][2]
     if n[2] > 0:
         n = -n
     return c, n, k / len(pts)
