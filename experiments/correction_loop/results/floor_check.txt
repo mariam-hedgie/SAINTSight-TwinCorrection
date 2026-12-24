@@ -1,0 +1,6 @@
+﻿{'n_stone': 87250, 'plane_inliers_std': 0.23, 'plane_inliers_mean': 0.0, 'channel_px': 18481, 'channel_area_mm2': 185.33, 'channel_depth_median': 5.17, 'channel_depth_p90': 5.33, 'flat_noise_mad': 0.12, 'flat_n': 8101}
+193 samples over the channel (0.5 s steps), video 116 to 224 s
+tracked tip height above stone plane: median -2.66 mm, p10 -5.20, p90 0.41
+stereo floor height at the tip pixel:  median -5.06 mm, p10 -5.31, p90 -4.75
+tip minus floor: median 2.37 mm, mean 2.78, std 3.00, p10 -0.12, p90 5.52
+lower envelope of tip minus floor (the tip cannot cut below the final floor): min -1.82, p2 -0.60, p5 -0.39 mm
