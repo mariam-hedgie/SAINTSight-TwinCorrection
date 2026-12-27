@@ -13,9 +13,11 @@ matplotlib.use("Agg")
 from matplotlib import pyplot as plt
 
 from .checks import snapshot_difference
+from .experiments import PROVISIONAL
 from .landmarks import xyz
 from .paths import external
 from .poses_csv import read_timed
+from .scoring import compare_grids, labels, load_grid, variants
 
 COLORS = ["#155D73", "#D77321", "#754D9C", "#008472", "#B53755"]
 
@@ -58,17 +60,6 @@ def detected(calib):
     return result
 
 
-def load_grid(folder):
-    """Unique removed (i,j,k), grid counts and volume-local voxel spacing in mm."""
-    with np.load(folder / "gt/removed_voxels.npz") as data:
-        idx = np.unique(data["indices"], axis=0)
-        count = data["volume_count"]
-        spacing = 1000 * data["volume_dims"] / count
-    if not len(idx) or np.any(idx < 0) or np.any(idx >= count):
-        raise ValueError(f"Empty or invalid voxel set in {folder}")
-    return set(map(tuple, idx)), count, spacing
-
-
 def tip_track(folder, filename):
     """Elapsed s and W tip positions in mm from marker body poses and the run's pivot."""
     tf = yaml.safe_load((folder / "tf.yaml").read_text())
@@ -95,6 +86,16 @@ def format_views(fig, axes, points, spacing):
 def spot_plot(out, spot, prediction):
     """Check a predicted volume index against the bag, alpha snapshots and PLY centres."""
     indices, count, mm = load_grid(spot)
+    if not indices:
+        raise ValueError("No voxel removed in spot test")
+    np.savetxt(
+        out / "spot_raw_indices.csv",
+        np.array(sorted(indices)),
+        delimiter=",",
+        fmt="%d",
+        header="i,j,k",
+        comments="",
+    )
     saved = snapshot_difference(spot, count)
     if indices != saved:
         raise ValueError("One-voxel bag and PNG sets differ")
@@ -149,19 +150,98 @@ def overlap(out, A, B, count, mm, label):
     save(fig, out, "removed_gt_vs_baseline")
 
 
+CONDITIONS = [
+    "Control",
+    "Pivot",
+    "Registration",
+    "Freeplay",
+    "Pivot + reg.",
+    "Pivot + play",
+    "Reg. + play",
+    "All three",
+]
+PALETTE = [*COLORS, "#2C63B8", "#866126", "#393A51"]
+
+
+def experiment_plots(out, t, rows, shifts, repeat_dice=None):
+    """One panel per condition. Preserve each seed and flag missing conditions."""
+    first = [r for r in rows if r["experiment_number"] == 1]
+    title = f"Synthetic errors    ·    Freeplay: {PROVISIONAL}"
+    if not first:
+        fig, ax = plt.subplots(figsize=(12, 5), layout="constrained")
+        for name, shift in shifts.items():
+            ax.plot(t, shift, label=name)
+        ax.set(xlabel="Time (s)", ylabel="Tip shift (mm)", title=title)
+        ax.legend()
+        save(fig, out, "error_model")
+        return
+    fig, axes = plt.subplots(
+        2, 4, figsize=(14, 6.4), sharex=True, sharey=True, layout="constrained"
+    )
+    seeds = sorted({r["registration_seed"] for r in first if r["registration_seed"] != ""})
+    groups = [[r for r in first if r["experiment_id"] == f"E{i}"] for i in range(8)]
+    for i, (panel, color, label, group) in enumerate(zip(axes.flat, PALETTE, CONDITIONS, groups)):
+        panel.set_title(f"E{i}   {label}", color=color, weight="bold")
+        panel.grid(alpha=0.2)
+        if not group:
+            panel.text(0.5, 0.5, "Not run", transform=panel.transAxes, ha="center")
+        for row in group:
+            seed = row["registration_seed"]
+            j = seeds.index(seed) if seed != "" else 0
+            panel.plot(
+                t,
+                shifts[row["run"]],
+                color=color,
+                ls=["-", "--", ":", "-."][j % 4],
+                lw=2,
+                label=f"Seed {seed}",
+            )
+        if group and group[0]["registration_seed"] != "":
+            panel.legend(fontsize=9, loc="best")
+    axes[0, 0].set_ylim(bottom=-0.03)
+    fig.supylabel("Tip shift in world frame (mm)")
+    fig.supxlabel("Elapsed motion time (s)")
+    fig.suptitle(title, fontsize=17)
+    save(fig, out, "error_model")
+    # The Mac trajectory check has no removed voxels. Only plot Dice after the repeat.
+    if repeat_dice is None:
+        return
+    chart, ax = plt.subplots(figsize=(13, 5.4), layout="constrained")
+    ax.axhline(repeat_dice, color="#333333", ls="--", label=f"Repeat Dice {repeat_dice:.4f}")
+    labelled = set()
+    for i, (color, group) in enumerate(zip(PALETTE, groups)):
+        if not group:
+            ax.text(i, 0.12, "Not run", ha="center", color="#656565")
+        for row in group:
+            seed = row["registration_seed"]
+            j = seeds.index(seed) if seed != "" else 0
+            x = i + (j - (len(seeds) - 1) / 2) * 0.14 if seed != "" else i
+            marker = ["o", "s", "^", "D"][j % 4] if seed != "" else "P"
+            label = (
+                None if seed in labelled else (f"Seed {seed}" if seed != "" else "No registration")
+            )
+            ax.scatter(x, row["dice"], s=80, color=color, marker=marker, label=label, zorder=3)
+            labelled.add(seed)
+    ax.set_xticks(range(8), [f"E{i}\n{label}" for i, label in enumerate(CONDITIONS)])
+    ax.set(ylabel="Removed-bone Dice", ylim=(-0.02, 1.06), xlim=(-0.5, 7.5))
+    ax.grid(axis="y", alpha=0.2)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncols=5)
+    ax.set_title("Experiment 1   ·   One point per run\n" + title, fontsize=15)
+    save(chart, out, "experiment1")
+
+
 def make_figures(out, gt, repeat, calib, spot, prediction, variant=None):
-    """Produce five PNGs and per-run CSV from external runs, time in s and lengths in mm."""
+    """Produce diagnostic plots and per-run CSV from external runs, time in s and lengths in mm."""
     out = external(out)
     out.mkdir(exist_ok=True, parents=True)
     if gt.resolve() == repeat.resolve():
         raise ValueError("Supply a distinct repeat run")
-    variants = sorted(p.parent for p in (gt / "baseline").glob("*/meta.yaml"))
-    if not variants:
-        raise ValueError("Missing baseline variants")
-    chosen = variant or (
-        "combined" if any(p.name == "combined" for p in variants) else variants[0].name
+    paths = variants(gt)
+    names = [p.name for p in paths]
+    chosen = variant or next(
+        (n for n in names if n.startswith("synthetic_E7") or n == "combined"), names[0]
     )
-    if chosen not in [p.name for p in variants]:
+    if chosen not in names:
         raise ValueError("Unknown baseline variant")
     A, count, mm = load_grid(gt)
     t, true = tip_track(gt, "motion_true.csv")
@@ -169,23 +249,37 @@ def make_figures(out, gt, repeat, calib, spot, prediction, variant=None):
         if (gt / name).read_bytes() != (repeat / name).read_bytes():
             raise ValueError(f"Repeat differs in {name}")
     rows = []
-    fig, ax = plt.subplots(figsize=(12, 5.4), layout="constrained")
-    for n, folder in enumerate([gt, repeat, *variants]):
+    shifts = {}
+    for n, folder in enumerate([gt, repeat, *paths]):
         meta = yaml.safe_load((folder / "meta.yaml").read_text())
         settings = (
             yaml.safe_load((folder / "sealed/error_truth.yaml").read_text()) if n >= 2 else {}
         )
         B, shape, voxel = load_grid(folder)
-        if not np.array_equal(count, shape) or not np.allclose(mm, voxel):
-            raise ValueError("Grid mismatch")
+        metrics = compare_grids((A, count, mm), (B, shape, voxel))
+        info = labels(settings)
+        if info["error_kind"] not in ("synthetic", "reference"):
+            raise ValueError("Keep measured errors out of synthetic reports")
+        site_mm = settings.get("registration_site_mm", 0.0)
+        if "registration" in settings.get("sources", []):
+            delta = np.asarray(settings["draws"]["registration_w"])
+            site = true[len(true) // 2]
+            site_mm = np.linalg.norm(delta[:3, :3] @ site + 1000 * delta[:3, 3] - site)
         times, tip = tip_track(folder, "motion_tracker.csv" if n >= 2 else "motion_true.csv")
         if not np.array_equal(t, times) or (n == 1 and not np.array_equal(tip, true)):
             raise ValueError("Mismatched reference motion or sample times")
         shift = np.linalg.norm(tip - true, axis=1)
         if n >= 2:
-            ax.plot(t, shift, label=folder.name, color=COLORS[(n - 2) % len(COLORS)], lw=1.8)
+            shifts[folder.name] = shift
             if folder.name == chosen:
-                overlap(out, A, B, count, mm, chosen)
+                overlap(
+                    out,
+                    A,
+                    B,
+                    count,
+                    mm,
+                    chosen + ("\nFreeplay: " + PROVISIONAL if info["freeplay_status"] else ""),
+                )
         rows.append(
             {
                 "run": folder.name,
@@ -195,17 +289,13 @@ def make_figures(out, gt, repeat, calib, spot, prediction, variant=None):
                 "settings": json.dumps(settings.get("config", {}), sort_keys=True),
                 "burr_diameter_mm": meta["burr_diameter_mm"],
                 "threshold": meta["voxel_removal_threshold"],
-                "removed_voxels": len(B),
-                "removed_mm3": len(B) * np.prod(mm),
-                "dice": 2 * len(A & B) / (len(A) + len(B)),
+                **info,
+                **metrics,
+                "registration_site_mm": site_mm,
                 "mean_tip_shift_mm": shift.mean(),
             }
         )
-    ax.set(xlabel="Elapsed motion time (s)", ylabel="Tip shift in W (mm)", ylim=(0, None))
-    ax.grid(alpha=0.22)
-    ax.legend()
-    ax.set_title("Distance from the true drill tip", fontsize=17)
-    save(fig, out, "error_model")
+    experiment_plots(out, t, rows, shifts, repeat_dice=rows[1]["dice"])
     with (out / "numbers.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0].keys())
         writer.writeheader()

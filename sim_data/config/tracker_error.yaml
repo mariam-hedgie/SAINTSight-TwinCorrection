@@ -1,4 +1,6 @@
-# Sizes are in mm. No physical noise scale or freeplay model chosen yet.
+# All-off control template. See experiments.yaml for synthetic variants.
+# Pivot: 1 mm on one axis per run. Registration: 0.5 or 1.0 mm per axis on 1, 3 or 5 touches.
+# Freeplay is provisional, not measured. The sweep specifies one-sided travel.
 pivot:
   enabled: false
   seed: 11
@@ -14,6 +16,8 @@ registration:
 freeplay:
   enabled: false
   seed: 33
-  model: null
-  size_mm: null
+  model: null          # drift (smooth lateral offsets) or motion (capped lag held at rest)
+  size_mm: null        # maximum one-sided displacement, mm
   axis_marker: null    # verified unit direction in the marker body frame
+  interval_s: null     # drift only, seconds between random directions
+  pivot_marker_m: null # motion only, nominal marker-to-tip translation from the dataset TF, m

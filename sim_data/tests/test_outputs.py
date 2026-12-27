@@ -111,7 +111,9 @@ def test_figures(tmp_path, phantom):
         (folder / "tf.yaml").write_bytes((phantom / "motions/tf_config.yaml").read_bytes())
         if folder == base:
             (folder / "sealed").mkdir()
-            (folder / "sealed/error_truth.yaml").write_text("seed: 42\nsources: [pivot]\n")
+            (folder / "sealed/error_truth.yaml").write_text(
+                "seed: 42\nsources: [pivot]\nexperiment: {number: 1, id: E1}\n"
+            )
             write_poses(folder / "motion_tracker.csv", rows + [0.001, 0, 0, 0, 0, 0, 0])
         else:
             write_poses(folder / "motion_true.csv", rows)
@@ -129,6 +131,7 @@ def test_figures(tmp_path, phantom):
         "one_voxel",
         "removed_gt_vs_baseline",
         "error_model",
+        "experiment1",
     ]:
         assert cv2.imread(str(out / (stem + ".png"))).shape[1] >= 1200
     with (out / "numbers.csv").open() as f:
@@ -137,6 +140,10 @@ def test_figures(tmp_path, phantom):
     assert results[2]["seed"] == "42"
     assert float(results[2]["dice"]) == pytest.approx(2 / 3)
     assert float(results[2]["mean_tip_shift_mm"]) == pytest.approx(1)
+    assert results[2]["experiment_id"] == "E1"
+    assert float(results[2]["extra_mm3"]) == pytest.approx(1)
+    assert float(results[2]["missed_mm3"]) == 0
+    assert float(results[2]["registration_site_mm"]) == 0
 
 
 def test_timing_and_export(monkeypatch, tmp_path):
@@ -213,5 +220,38 @@ def test_check_command(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(sys, "argv", ["check_run.py", str(tmp_path)])
     assert check_run.main() == 0
+    monkeypatch.setattr(sys, "argv", ["check_run.py", str(tmp_path), "--camera-only"])
+
+    def separate_only(path):
+        assert path.name == "camera_info"
+        return side
+
+    monkeypatch.setattr(check_run, "read_messages", separate_only)
+    assert check_run.main() == 0
     side.pop()
     assert check_run.main() == 1
+    monkeypatch.setattr(sys, "argv", ["check_run.py", str(tmp_path)])
+    assert check_run.main() == 1
+
+
+def test_mac_plot_uses_all_conditions_without_claiming_dice(tmp_path):
+    from saintsim.experiments import plans
+    from saintsim.figures import experiment_plots
+    from saintsim.scoring import labels
+
+    rows, shifts = [], {}
+    for name, cfg in plans():
+        if cfg["experiment"]["number"] == 1:
+            info = labels(
+                {
+                    "experiment": cfg["experiment"],
+                    "config": cfg,
+                    "sources": [k for k in cfg if cfg[k].get("enabled")],
+                }
+            )
+            rows.append(dict(info, run=name))
+            shifts[name] = [0, 1]
+    assert len(rows) == 16
+    experiment_plots(tmp_path, [0, 1], rows, shifts)
+    assert (tmp_path / "error_model.png").is_file()
+    assert not (tmp_path / "experiment1.png").exists()

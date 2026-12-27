@@ -4,8 +4,9 @@ Also scores a calibration against the sealed truth if --calib is given.
 
   python3 sim_data/scripts/evaluate.py <run_dir> [--corrected corrected.npz] [--calib my_calib.yaml]
 
-Only this script reads sealed/. Metrics come from your_parts/metrics.py.
+Compare every exported baseline directly on volume indices. Corrected metrics are a later stage.
 """
+
 import argparse
 import json
 import sys
@@ -16,14 +17,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
-from your_parts.metrics import compare  # noqa: E402
-
-
-def load_removed(npz: Path):
-    d = np.load(npz)
-    uniq = np.unique(d["indices"], axis=0)
-    size = d["volume_dims"] / d["volume_count"]
-    return -d["volume_dims"] / 2 + (uniq + 0.5) * size, size
+from saintsim.scoring import compare_grids, labels, load_grid, truth, variants
 
 
 def calib_error(est: dict, truth: dict) -> dict:
@@ -40,23 +34,37 @@ def calib_error(est: dict, truth: dict) -> dict:
     }
 
 
-ap = argparse.ArgumentParser()
-ap.add_argument("run_dir", type=Path)
-ap.add_argument("--corrected", type=Path, help="npz with 'points_phantom' (M, 3)")
-ap.add_argument("--calib", type=Path, help="your calibration yaml (same keys as camera_truth)")
-a = ap.parse_args()
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("run_dir", type=Path)
+    ap.add_argument("--corrected", type=Path, help="Reserved for later correction metrics")
+    ap.add_argument(
+        "--calib", type=Path, help="Calibration yaml with the same keys as camera_truth"
+    )
+    args = ap.parse_args()
+    folder = args.run_dir
+    paths = variants(folder)
+    ref = load_grid(folder)
+    report = {"run": folder.name, "gt_voxels": len(ref[0]), "baseline": {}}
+    for path in paths:
+        report["baseline"][path.name] = {
+            **labels(truth(path)),
+            **compare_grids(ref, load_grid(path)),
+        }
+    if args.corrected:
+        from your_parts.metrics import compare
 
-gt, vsize = load_removed(a.run_dir / "gt/removed_voxels.npz")
-report = {"run": a.run_dir.name, "gt_voxels": int(len(gt))}
-base_npz = a.run_dir / "baseline/removed_voxels.npz"
-if base_npz.exists():
-    base, _ = load_removed(base_npz)
-    report["baseline"] = compare(base, gt, vsize)
-if a.corrected:
-    report["corrected"] = compare(np.load(a.corrected)["points_phantom"], gt, vsize)
-if a.calib:
-    truth = yaml.safe_load((a.run_dir / "sealed/camera_truth.yaml").read_text())
-    report["calibration"] = calib_error(yaml.safe_load(a.calib.read_text()), truth)
+        indices, count, mm = ref
+        points = (np.asarray(sorted(indices)) + 0.5 - count / 2) * mm / 1000
+        with np.load(args.corrected) as data:
+            report["corrected"] = compare(data["points_phantom"], points, mm / 1000)
+    if args.calib:
+        camera = yaml.safe_load((folder / "sealed/camera_truth.yaml").read_text())
+        report["calibration"] = calib_error(yaml.safe_load(args.calib.read_text()), camera)
+    text = json.dumps(report, indent=2)
+    print(text)
+    (folder / "eval.json").write_text(text + "\n")
 
-print(json.dumps(report, indent=2))
-(a.run_dir / "eval.json").write_text(json.dumps(report, indent=2))
+
+if __name__ == "__main__":
+    main()
