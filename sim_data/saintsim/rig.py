@@ -1,7 +1,7 @@
 """Rig config -> AMBF stereo camera ADF + sealed ground-truth camera parameters.
 
-AMBF camera model (assumed, see CHECK notes): pinhole, square pixels, principal point at
-the image centre, no distortion, one vertical field of view per camera. The left camera
+AMBF camera model: pinhole, no distortion. The ADF key "camera intrinsics" (fx, fy, cx, cy, s)
+overrides "field view angle", so each eye has its own principal point. The left camera
 looks along -x of its parent with +z up, so its image-right direction is +y; the right
 camera is offset by +baseline along y.
 """
@@ -23,14 +23,18 @@ def camera_truth(rig: dict) -> dict:
     """True stereo parameters in OpenCV convention (x right, y down, z forward)."""
     w, h = rig["image"]["width"], rig["image"]["height"]
     f = float(rig["intrinsics"]["fy_px"])
-    # CHECK: pixel-centre convention (w/2 vs (w-1)/2); verify against a rendered point.
-    cx, cy = w / 2.0, h / 2.0
-    K = [[f, 0.0, cx], [0.0, f, cy], [0.0, 0.0, 1.0]]
+    # CHECK: pixel-centre convention (possible 0.5 px shift, equal in both eyes, so disparity
+    # is unaffected); verify against a rendered point.
+    cy = float(rig["intrinsics"]["cy_px"])
+    K_left, K_right = (
+        [[f, 0.0, float(rig["intrinsics"][key])], [0.0, f, cy], [0.0, 0.0, 1.0]]
+        for key in ("cx_left_px", "cx_right_px")
+    )
     b = float(rig["stereo"]["baseline_m"])
     return {
         "image_size": [w, h],
-        "K_left": K,
-        "K_right": K,
+        "K_left": K_left,
+        "K_right": K_right,
         "D_left": [0.0] * 5,
         "D_right": [0.0] * 5,
         # x_right = R x_left + T  (OpenCV stereoCalibrate convention)
@@ -40,8 +44,9 @@ def camera_truth(rig: dict) -> dict:
     }
 
 
-def _camera_block(name: str, y_offset: float, rig: dict) -> dict:
+def _camera_block(name: str, y_offset: float, cx_px: float, rig: dict) -> dict:
     h = rig["image"]["height"]
+    f = float(rig["intrinsics"]["fy_px"])
     return {
         "namespace": "cameras/",
         "name": name,
@@ -49,7 +54,14 @@ def _camera_block(name: str, y_offset: float, rig: dict) -> dict:
         "look at": {"x": -1.0, "y": y_offset, "z": 0.0},
         "up": {"x": 0.0, "y": 0.0, "z": 1.0},
         "clipping plane": {"near": rig["clipping"]["near_m"], "far": rig["clipping"]["far_m"]},
-        "field view angle": vertical_fov_rad(rig["intrinsics"]["fy_px"], h),
+        "field view angle": vertical_fov_rad(f, h),
+        "camera intrinsics": {
+            "fx": f,
+            "fy": f,
+            "cx": float(cx_px),
+            "cy": float(rig["intrinsics"]["cy_px"]),
+            "s": 0.0,
+        },
         "monitor": 0,
         "publish image": True,
         "visible": False,
@@ -65,8 +77,13 @@ def camera_adf(rig: dict) -> dict:
         "joints": [],
         "cameras": ["simMicroL", "simMicroR"],
         "namespace": rig.get("namespace", "/ambf/env/"),
-        "simMicroL": _camera_block("simMicroL", 0.0, rig),
-        "simMicroR": _camera_block("simMicroR", float(rig["stereo"]["baseline_m"]), rig),
+        "simMicroL": _camera_block("simMicroL", 0.0, rig["intrinsics"]["cx_left_px"], rig),
+        "simMicroR": _camera_block(
+            "simMicroR",
+            float(rig["stereo"]["baseline_m"]),
+            rig["intrinsics"]["cx_right_px"],
+            rig,
+        ),
     }
 
 

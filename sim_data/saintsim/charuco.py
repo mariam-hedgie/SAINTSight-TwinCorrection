@@ -117,8 +117,12 @@ def world_poses(cpf, adf, rig, board):
     pixels = np.array([rig["image"][key] for key in ("width", "height")])
     focal = rig["intrinsics"]["fy_px"]
     baseline = rig["stereo"]["baseline_m"]
-    # Centre the sampled field on the stereo midpoint.
-    candidates = calib_poses(p + right * baseline / 2, fwd, up, seq, *(pixels * z / focal))
+    K = rig["intrinsics"]
+    centre = np.array([[K["cx_left_px"], K["cy_px"]], [K["cx_right_px"], K["cy_px"]]])
+    # Centre the sampled field between the two image centres at the working distance.
+    mid = (pixels / 2 - centre.mean(axis=0)) * z / focal
+    start = p + right * (baseline / 2 + mid[0]) - up * mid[1]
+    candidates = calib_poses(start, fwd, up, seq, *(pixels * z / focal))
     half = board["square_m"] * np.array([board["squares_x"], board["squares_y"]]) / 2
     corners = np.array([[i * half[0], j * half[1], 0.0] for i in (-1, 1) for j in (-1, 1)])
     T = volume_pose(adf)
@@ -133,7 +137,7 @@ def world_poses(cpf, adf, rig, board):
             continue
         uv = (xyz[None, :, :2] - np.array([[[0, 0]], [[baseline, 0]]])) * focal / xyz[
             None, :, 2:
-        ] + pixels / 2
+        ] + centre[:, None, :]
         if np.all((uv >= 2) & (uv < pixels - 2)):
             out.append(np.r_[rotation.apply(pose[:3]) + T[:3, 3], (rotation * R).as_quat()])
         if len(out) == n:

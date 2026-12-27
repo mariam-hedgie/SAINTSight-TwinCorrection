@@ -49,7 +49,7 @@ def test_bad_csv(tmp_path, bad):
 def test_board_world_and_both_views(phantom):
     rig = yaml.safe_load((SIM / "config/rig.yaml").read_text())
     board = yaml.safe_load((SIM / "config/charuco.yaml").read_text())
-    cpf = phantom.parent / "main_camera_info.yaml"
+    cpf = SIM / "config/microscope_view.yaml"
     poses = charuco.world_poses(cpf, phantom / "phantom01.yaml", rig, board)
     assert poses.shape == (40, 7)
     # Independent inverse chain using the pinned phantom, then a pinhole projection.
@@ -63,8 +63,8 @@ def test_board_world_and_both_views(phantom):
             V = vol.inv().apply(B - [0.062704595, -0.003980302, 0.056864112])
             xyz = (V - p) @ np.stack([np.cross(f, u), -u, f]).T
             assert np.all(xyz[:, 2] > 0)
-            for base in (0, 0.0266):
-                uv = 9523 * (xyz[:, :2] - [base, 0]) / xyz[:, 2:] + [960, 540]
+            for base, cx in ((0, 857.738342), (0.0265083, 1349.889008)):
+                uv = 9494.203794 * (xyz[:, :2] - [base, 0]) / xyz[:, 2:] + [cx, 617.200813]
                 assert np.all((uv >= 0) & (uv < [1920, 1080]))
 
 
@@ -120,7 +120,7 @@ def test_launch_all_modes(tmp_path, saint, phantom):
             assert len(meta["camera_info_topics"]) == 2
         if mode == "calib":
             assert meta["calibration_lift_m"] == 0.12
-            assert meta["working_distance_m"] == pytest.approx(0.69, abs=1e-5)
+            assert meta["working_distance_m"] == pytest.approx(0.463, abs=1e-5)
         if mode != "calib":
             tf = yaml.safe_load((path / "tf.yaml").read_text())
             assert tf["TF drill_tip-drill_body"]["child"] == "drill_body_4mm"
@@ -201,7 +201,7 @@ def test_calib_clearance(tmp_path, phantom):
     adf = phantom / "phantom01.yaml"
     board = yaml.safe_load((SIM / "config/charuco.yaml").read_text())
     rig = yaml.safe_load((SIM / "config/rig.yaml").read_text())
-    source = phantom.parent / "main_camera_info.yaml"
+    source = SIM / "config/microscope_view.yaml"
     path = tmp_path / "calib.yaml"
     calibration_view(source, path, board["calib_sequence"]["rig_lift_m"])
     p, f, u, d = charuco.camera_pose_from_cpf(path)
@@ -209,10 +209,32 @@ def test_calib_clearance(tmp_path, phantom):
     np.testing.assert_allclose([f, u], [f0, u0], atol=1e-12)
     assert d == pytest.approx(d0)
     z_limit = yaml.safe_load(adf.read_text())["VOLUME mastoidectomy_volume"]["dimensions"]["z"] / 2
-    assert min(p[2], (p + 0.0266 * np.cross(f, u))[2]) > z_limit
+    assert min(p[2], (p + 0.0265083 * np.cross(f, u))[2]) > z_limit
     T = volume_pose(adf)
     poses = charuco.world_poses(path, adf, rig, board)
     for x in [-0.025, 0.025]:
         for y in [-0.0175, 0.0175]:
             W = poses[:, :3] + Rotation.from_quat(poses[:, 3:]).apply([x, y, 0])
             assert np.all(((W - T[:3, 3]) @ T[:3, :3])[:, 2] > z_limit)
+
+
+def test_disparity_matches_real_pair():
+    """The sim pair must reproduce Juan's projection matrices, not just the focal length."""
+    from saintsim import rig as model
+
+    rig = yaml.safe_load((SIM / "config/rig.yaml").read_text())
+    truth = model.camera_truth(rig)
+    KL, KR = np.array(truth["K_left"]), np.array(truth["K_right"])
+    PR = np.c_[KR, KR @ np.array(truth["T"])]
+    assert PR[0, 3] == pytest.approx(-251.674859, abs=1e-3)
+    X = np.array([0.004, -0.003, 0.463, 1.0])
+    left, right = KL @ X[:3], PR @ X
+    d = left[0] / left[2] - right[0] / right[2]
+    offset = KR[0, 2] - KL[0, 2]
+    assert offset == pytest.approx(492.150666)
+    assert 0 < d < 416  # FoundationStereo's default search range
+    assert KL[0, 0] * -truth["T"][0] / (d + offset) == pytest.approx(0.463)
+    adf = model.camera_adf(rig)
+    for name, K in (("simMicroL", KL), ("simMicroR", KR)):
+        k = adf[name]["camera intrinsics"]
+        assert [k["fx"], k["fy"], k["cx"], k["cy"]] == [K[0, 0], K[1, 1], K[0, 2], K[1, 2]]

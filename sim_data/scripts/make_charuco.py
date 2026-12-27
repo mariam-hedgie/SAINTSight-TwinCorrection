@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the virtual ChArUco board (texture, OBJ, ADF) and a calibration pose sequence.
 
-python3 sim_data/scripts/make_charuco.py --out-dir ../data/board --cpf $SAINT_DIR/resources/ros2_test_assets/main_camera_info.yaml
+python3 sim_data/scripts/make_charuco.py --out-dir ../data/board --cpf sim_data/config/microscope_view.yaml
 """
 
 import argparse

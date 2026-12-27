@@ -8,6 +8,7 @@ Download PDFs into this folder (they're git-ignored).
 - Munawar et al. *Virtual reality for synergistic surgical training and data generation* (original volumetric_drilling). https://arxiv.org/abs/2111.08097
 - Li et al. *TATOO: vision-based joint tracking of anatomy and tool for skull-base surgery*. IJCARS 18(7), 2023. https://arxiv.org/abs/2212.14131 (code: https://github.com/mli0603/tatoo)
 - Wen et al. *FoundationStereo: Zero-Shot Stereo Matching*. CVPR 2025. https://github.com/NVlabs/FoundationStereo
+- Yao, Taylor, Goldberg, et al. *A C-arm fluoroscopy-guided progressive cut refinement strategy using a surgical robot*. Computer Aided Surgery 5:373–390, 2000. https://doi.org/10.3109/10929080009148898
 
 ## Shape, observability and error metrics (searched 2026-12-16)
 

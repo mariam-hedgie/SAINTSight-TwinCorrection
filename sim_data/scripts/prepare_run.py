@@ -18,7 +18,7 @@ from scipy.spatial.transform import Rotation
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from saintsim.charuco import build_board, calibration_view, camera_pose_from_cpf
 from saintsim.landmarks import xyz
-from saintsim.paths import ASSETS, PHANTOM, REPO, SAINT, SIM, external
+from saintsim.paths import PHANTOM, REPO, SAINT, SIM, external
 from saintsim.poses_csv import clip, read_timed, write_poses
 from saintsim.rig import write_rig
 
@@ -91,7 +91,7 @@ def prepare(a):
     )
     if any("CameraInfo" in topic or topic in info for topic in main):
         raise ValueError("CameraInfo belongs only in the separate bag")
-    cpf = Path(os.getenv("CPF", ASSETS / "main_camera_info.yaml")).resolve()
+    cpf = Path(os.getenv("CPF", CONFIG / "microscope_view.yaml")).resolve()
     distance = camera_pose_from_cpf(cpf)[3]
     tf = read(
         CONFIG / "tf_calib.yaml"
@@ -112,6 +112,17 @@ def prepare(a):
             )
         if baseline and tf != read(parent / "tf.yaml"):
             raise ValueError("A and B must use the same nominal calibration")
+        if baseline:
+            original = read(parent / "meta.yaml")
+            for key, value in (
+                ("launch_indices", indices),
+                ("burr_diameter_mm", a.burr_diameter_mm),
+                ("voxel_removal_threshold", a.voxel_removal_threshold),
+            ):
+                if value != original[key]:
+                    raise ValueError(f"Baseline differs from GT in {key}")
+            if read(cpf) != read(parent / "camera.yaml"):
+                raise ValueError("Baseline differs from GT in camera pose")
     meta = {
         "mode": mode,
         "run_id": a.run_id,
