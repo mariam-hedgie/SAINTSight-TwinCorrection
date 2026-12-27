@@ -93,13 +93,13 @@ The microscope-to-volume transform is not stored anywhere in Juan's P1 data or t
 - **Sim cameras are not the microscope.** `main_camera` in the launch/ADF is a viewpoint looking at the volume origin from (-0.686, 0.063, -0.021) m, and `stereoL/R` use a 50 mm eye separation. The real microscope baseline is 26.5 mm.
 - **Hand-eye code exists but is for another setup.** `ambf_registration_plugin` has hand-eye calibration (robot vs marker), and `registration_pipeline/config/calibration_param_config.json` points at `hand_eye_X_0411.npy` on another machine (Twin-S, ZED camera). No microscope result is in the data.
 
-So the camera pose has to be estimated. Two options that use data already here: (a) PnP between the drill tip's known 3D position (marker pose times pivot, in the sim world) and its 2D position in the left rectified image over many frames, or (b) PnP on the box corners and screw heads, whose 3D positions come from the registration and the phantom model. A static camera means one transform for the whole recording. Hand-clicking 2D points on a few frames is the quickest start. Not done.
+So the camera pose has to be estimated. Two options that use data already here: (a) PnP between the drill tip's known 3D position (marker pose times pivot, in the sim world) and its 2D position in the left rectified image over many frames, or (b) PnP on the box corners and screw heads, whose 3D positions come from the registration and the phantom model. A static camera means one transform for the whole recording. Hand-clicking 2D points on a few frames is the quickest start. Option (b) is blocked: the box CAD and screw coordinates are not in this repo or the data (see "Floor check" below for what the plate does give).
 
 ## Next
 
 1. Bring the cloud into the volume frame with `results/camera_pose.json` and the phantom registration. Needs Mariam's frame conventions (is the sim world the tower marker frame, voxel index origin and flip, units).
-2. Cut out the cavity: stone-surface plane minus the points that sit below it, with the drill and hand masked.
-3. Swap that cloud in for `fake_stereo` in `correct.py` and sweep noise.
+2. ~~Cut out the cavity~~ Done (2026-12-23), see "Channel in the real cloud".
+3. Swap that cloud in for `fake_stereo` in `correct.py`. Needs step 1, so it waits on the conventions.
 
 ## Camera pose from the drill tip (2026-12-22)
 
@@ -139,3 +139,38 @@ Leave-one-out estimate of the pivot error from a noisy cavity cloud on the six 1
 | 5% of points kept | 0.34 | 0.36 | 0.36 | 0.35 | 0.36 | 0.36 |
 
 The remaining error does not grow with noise up to 1 mm. With thousands of points, random noise averages out of the translation estimate, so the 0.25 to 0.4 mm floor is the model: the cavity does not just shift (its volume changes about 20%), and J is fitted from the same simulator. Bias in depth (the weak axis for stereo) was not simulated and would behave differently from random noise. Only the offline estimate was swept; closed-loop Dice was run at 0.2 mm only.
+
+## Channel in the real cloud (2026-12-23)
+
+`real_cavity.py` fits the stone plate plane in the stereo cloud (left rectified camera frame, mm) and reports what sits below it. The plate outline and plane come from a reference frame (t = 100 s, no channel yet) because the camera is static after 84 s and colour masks fail once powder, glare and tools appear. Each later frame refits the plane on plate pixels near the reference plane. Output: `results/real_cavity_sweep.txt` (every 8 s from 100 to 228 s). A frame is shown as colour-coded height next to the left image if `--out-dir` is given.
+
+- **The channel stands out clearly.** By 228 s the component below -2 mm covers 185 mm2 with median depth 5.2 mm (p90 5.3). It grows through the recording (13 mm2 at 116 s, about 100 at 148 s, 150 to 185 at 196 to 228 s). Before drilling (100 and 108 s) nothing is found, which is the negative control. At 140 s only a shallow first pass exists (under the 2 mm threshold) and tools cover part of the plate, so nothing is found there either.
+- **Noise floor on the flat stone** next to the channel is 0.1 to 0.3 mm (robust spread), once 0.6 mm. The 0.75 mm in the earlier plane fit was a larger patch with the stone's own relief.
+- **Depth looks too shallow.** The phantom README gives a 6 to 7 mm deep channel, the cloud gives 5.2 mm. Likely FoundationStereo smoothing across a 7 mm wide slot plus powder on the floor, and the stone top is domed so a plane is not exact. Unmeasured; no ground-truth depth for this run is at hand.
+- **Edges are soft** (a couple of mm of ramp at the walls), so wall points are less reliable than floor points. `cavity_surface` in the simulator has sharp walls.
+- **Limits.** Frames with a tool over part of the channel find a partial channel (164 and 172 s, 41 mm2). 236 s has no usable plate pixels. Only 7 to 18 frames per check; no tracking of the channel across time.
+
+So the first real-cloud question is answered for the camera frame: the channel is there, with sub-mm noise relative to its 5 mm depth. What it does not answer is whether it can be put in the volume frame to the 0.5 mm that the correction needs; that depends on the pose, below.
+
+## Floor check on the tip-based pose (2026-12-23)
+
+`floor_check.py` tests `results/camera_pose.json` without any tip detection. At 228 s the channel floor is unoccluded. While the drill cuts, the tracked tip is on that floor, or above it where the cut was not yet full depth, never below it. So project the tracked tip (pose, offset -0.10 s) into that frame and compare its height above the stone plane with the floor height at the same pixel. Output `results/floor_check.txt`.
+
+- 193 samples (0.5 s steps, 116 to 224 s) land over the final channel.
+- Tip minus floor: median +2.4 mm (above the floor, as expected while hovering or cutting a first pass), std 3.0 mm.
+- **Lower envelope:** min -1.8 mm, p2 -0.6, p5 -0.4. So the pose does not put the tip below the floor by more than about half a millimetre for 95% of samples. That bounds a vertical (depth) pose error to roughly 0.5 mm in the direction that would put the tip too deep. It says nothing about error the other way (pose too high), and it inherits the stereo floor depth (5.2 mm, probably 1 to 1.5 mm too shallow). If the true floor is deeper, the same check would allow the pose to be lower by that much.
+- **Not tested:** in-plane position and rotation about the plate normal. The plate outline could constrain them, but its dimensions and screw positions are not in the repo and its place in the volume needs Mariam's frame conventions. The channel itself could (shape to shape), but that is the quantity the correction is trying to measure.
+
+## Rigid bias sweep (2026-12-23)
+
+`sweep_bias.sh` (`correct.py loo --bias x y z`, `results/bias_sweep_loo.txt`). The measured cloud is shifted rigidly by a bias in the volume frame (stands in for camera pose error or a stereo depth offset). Noise 0.2 mm, 30% of points, J refitted without the tested case. Mean remaining pivot error, injected 1.00 mm, no bias gives 0.35:
+
+| Bias size (mm) | along x | along y | along z | along (1,1,1)/sqrt3 |
+|---|---|---|---|---|
+| 0.25 | 0.46 | 0.45 | 0.44 | 0.46 |
+| 0.5 | 0.77 | 0.64 | 0.63 | 0.76 |
+| 1.0 | 1.46 | 1.13 | 1.10 | 1.41 |
+
+Unlike random noise, a rigid bias passes through to the pivot estimate (through the inverse of J, so it can grow by up to about 1.5x on the weakest axis). Break-even, where the corrected error equals the uncorrected 1 mm, is a bias of roughly 0.7 to 0.9 mm. The tip-based pose has about 1.4 mm rms residual and shares the pivot error, so it is at or past break-even for a 1 mm error.
+
+This is why the pose, not the stereo noise, is the limiting item; a hand-eye capture with the rig (Farouk) is what would fix it.

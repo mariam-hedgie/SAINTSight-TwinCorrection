@@ -1,0 +1,24 @@
+## bias 0.25 0.0 0.0
+mean residual 0.46 mm (injected 1.00 mm)
+## bias 0.0 0.25 0.0
+mean residual 0.45 mm (injected 1.00 mm)
+## bias 0.0 0.0 0.25
+mean residual 0.44 mm (injected 1.00 mm)
+## bias 0.144 0.144 0.144
+mean residual 0.46 mm (injected 1.00 mm)
+## bias 0.5 0.0 0.0
+mean residual 0.77 mm (injected 1.00 mm)
+## bias 0.0 0.5 0.0
+mean residual 0.64 mm (injected 1.00 mm)
+## bias 0.0 0.0 0.5
+mean residual 0.63 mm (injected 1.00 mm)
+## bias 0.288 0.288 0.288
+mean residual 0.76 mm (injected 1.00 mm)
+## bias 1.0 0.0 0.0
+mean residual 1.46 mm (injected 1.00 mm)
+## bias 0.0 1.0 0.0
+mean residual 1.13 mm (injected 1.00 mm)
+## bias 0.0 0.0 1.0
+mean residual 1.10 mm (injected 1.00 mm)
+## bias 0.577 0.577 0.577
+mean residual 1.41 mm (injected 1.00 mm)

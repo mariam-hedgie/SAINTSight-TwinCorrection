@@ -1,0 +1,20 @@
+# real_cavity.py sweep: P1 video, 8 s steps. Reference frame t=100 s gives the stone plate outline and plane.
+# channel_* = connected region below -2 mm inside the plate; flat_noise_mad = robust spread (mm) of flat stone next to it.
+# Frames with no channel fields had nothing below -2 mm in the plate (t=100, 108 before drilling; t=140 only a shallow first pass, under the 2 mm threshold). t=236 skipped (no plate pixels).
+t0100.00 {'n_stone': 102769, 'plane_inliers_std': 0.09, 'plane_inliers_mean': 0.0}
+t0108.00 {'n_stone': 99004, 'plane_inliers_std': 0.12, 'plane_inliers_mean': 0.0}
+t0116.00 {'n_stone': 99320, 'plane_inliers_std': 0.11, 'plane_inliers_mean': -0.0, 'channel_px': 1362, 'channel_area_mm2': 13.49, 'channel_depth_median': 3.12, 'channel_depth_p90': 3.51, 'flat_noise_mad': 0.03, 'flat_n': 2099}
+t0124.00 {'n_stone': 99039, 'plane_inliers_std': 0.16, 'plane_inliers_mean': -0.0, 'channel_px': 329, 'channel_area_mm2': 3.25, 'channel_depth_median': 2.46, 'channel_depth_p90': 2.81, 'flat_noise_mad': 0.29, 'flat_n': 660}
+t0132.00 {'n_stone': 96921, 'plane_inliers_std': 0.21, 'plane_inliers_mean': -0.01, 'channel_px': 9038, 'channel_area_mm2': 89.78, 'channel_depth_median': 3.2, 'channel_depth_p90': 3.27, 'flat_noise_mad': 0.09, 'flat_n': 6717}
+t0140.00 {'n_stone': 89474, 'plane_inliers_std': 0.15, 'plane_inliers_mean': 0.0}
+t0148.00 {'n_stone': 92120, 'plane_inliers_std': 0.29, 'plane_inliers_mean': -0.0, 'channel_px': 10126, 'channel_area_mm2': 100.61, 'channel_depth_median': 2.94, 'channel_depth_p90': 3.85, 'flat_noise_mad': 0.6, 'flat_n': 6518}
+t0156.00 {'n_stone': 89681, 'plane_inliers_std': 0.26, 'plane_inliers_mean': -0.0, 'channel_px': 10830, 'channel_area_mm2': 108.26, 'channel_depth_median': 4.67, 'channel_depth_p90': 4.96, 'flat_noise_mad': 0.14, 'flat_n': 7056}
+t0164.00 {'n_stone': 87238, 'plane_inliers_std': 0.29, 'plane_inliers_mean': -0.0, 'channel_px': 4167, 'channel_area_mm2': 41.22, 'channel_depth_median': 2.54, 'channel_depth_p90': 2.73, 'flat_noise_mad': 0.09, 'flat_n': 2633}
+t0172.00 {'n_stone': 77153, 'plane_inliers_std': 0.24, 'plane_inliers_mean': -0.0, 'channel_px': 4214, 'channel_area_mm2': 41.8, 'channel_depth_median': 3.27, 'channel_depth_p90': 3.44, 'flat_noise_mad': 0.24, 'flat_n': 2625}
+t0180.00 {'n_stone': 76317, 'plane_inliers_std': 0.34, 'plane_inliers_mean': -0.0, 'channel_px': 13209, 'channel_area_mm2': 131.42, 'channel_depth_median': 3.35, 'channel_depth_p90': 4.26, 'flat_noise_mad': 0.27, 'flat_n': 8203}
+t0188.00 {'n_stone': 77726, 'plane_inliers_std': 0.3, 'plane_inliers_mean': -0.0, 'channel_px': 13611, 'channel_area_mm2': 136.19, 'channel_depth_median': 4.89, 'channel_depth_p90': 5.21, 'flat_noise_mad': 0.4, 'flat_n': 6356}
+t0196.00 {'n_stone': 81834, 'plane_inliers_std': 0.26, 'plane_inliers_mean': -0.0, 'channel_px': 15380, 'channel_area_mm2': 153.82, 'channel_depth_median': 4.36, 'channel_depth_p90': 4.97, 'flat_noise_mad': 0.11, 'flat_n': 8271}
+t0204.00 {'n_stone': 73493, 'plane_inliers_std': 0.32, 'plane_inliers_mean': -0.0, 'channel_px': 11283, 'channel_area_mm2': 112.88, 'channel_depth_median': 4.95, 'channel_depth_p90': 5.26, 'flat_noise_mad': 0.37, 'flat_n': 6657}
+t0212.00 {'n_stone': 35278, 'plane_inliers_std': 0.35, 'plane_inliers_mean': -0.01, 'channel_px': 15618, 'channel_area_mm2': 156.61, 'channel_depth_median': 5.18, 'channel_depth_p90': 5.77, 'flat_noise_mad': 0.17, 'flat_n': 5990}
+t0220.00 {'n_stone': 77284, 'plane_inliers_std': 0.28, 'plane_inliers_mean': -0.0, 'channel_px': 15825, 'channel_area_mm2': 158.58, 'channel_depth_median': 4.9, 'channel_depth_p90': 5.3, 'flat_noise_mad': 0.22, 'flat_n': 7669}
+t0228.00 {'n_stone': 87250, 'plane_inliers_std': 0.23, 'plane_inliers_mean': 0.0, 'channel_px': 18481, 'channel_area_mm2': 185.33, 'channel_depth_median': 5.17, 'channel_depth_p90': 5.33, 'flat_noise_mad': 0.12, 'flat_n': 8101}
