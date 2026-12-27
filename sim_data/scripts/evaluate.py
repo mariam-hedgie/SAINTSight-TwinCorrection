@@ -52,7 +52,7 @@ def main():
             **compare_grids(ref, load_grid(path)),
         }
     if args.corrected:
-        from your_parts.metrics import compare
+        from twin_correction.metrics import compare
 
         indices, count, mm = ref
         points = (np.asarray(sorted(indices)) + 0.5 - count / 2) * mm / 1000

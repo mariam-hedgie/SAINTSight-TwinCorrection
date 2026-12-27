@@ -1,10 +1,10 @@
-"""Mac contracts for Mariam's research functions. No ROS or sealed inputs."""
+"""Mac contracts for the tracker error model. No ROS or sealed inputs."""
 
 import numpy as np
 import pytest
 from saintsim.poses_csv import read_poses
 from scipy.spatial.transform import Rotation
-from your_parts import tracker_error as model
+from twin_correction import tracker_error as model
 
 
 def test_pivot_rotates_with_marker():

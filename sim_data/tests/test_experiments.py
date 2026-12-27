@@ -8,7 +8,7 @@ import yaml
 from saintsim.experiments import plans
 from saintsim.landmarks import load_landmarks
 from saintsim.poses_csv import clip, read_timed
-from your_parts.tracker_error import perturb
+from twin_correction.tracker_error import perturb
 
 
 def test_matrix_and_paired_draws(phantom):

@@ -1,4 +1,4 @@
-"""YOUR PART: stereo calibration from the sim ChArUco images.
+"""Stereo calibration from the sim ChArUco images.
 
 calibrate(images_dir) -> dict with the same keys as sealed/camera_truth.yaml:
   image_size [w, h], K_left, K_right, D_left, D_right, R, T  (OpenCV convention, metres)
@@ -10,5 +10,4 @@ Board settings: sim_data/config/charuco.yaml.
 
 
 def calibrate(images_dir):
-    # YOUR PART
     raise NotImplementedError

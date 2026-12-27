@@ -138,7 +138,7 @@ def test_external():
 
 def test_all_off_and_independent_draws(phantom, monkeypatch):
     from saintsim.landmarks import load_landmarks
-    from your_parts import tracker_error as model
+    from twin_correction import tracker_error as model
 
     t, p = csv.read_timed(phantom / "motions/atracsys_touching_surface.csv")
     cfg = yaml.safe_load((SIM / "config/tracker_error.yaml").read_text())

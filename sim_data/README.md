@@ -2,7 +2,7 @@
 
 Run from the repo root with the pinned sibling repositories present. Mac tests need the
 Python dependencies in `sim_data/requirements.txt`. ROS commands run only in the VM or WSL.
-The tracker model in `your_parts/tracker_error.py` runs on the Mac without ROS.
+The tracker model in `twin_correction/tracker_error.py` runs on the Mac without ROS.
 
 ```bash
 python3 -m pytest sim_data/tests -q
@@ -147,7 +147,7 @@ python3 "$S/run_variants.py" run01 "$SIM_OUT/synthetic_configs" synthetic_E1 syn
 ```
 
 Each folder has its own `meta.yaml`, TF and bag. Only run validation and scoring tools
-may read sealed files. Never pass them to `your_parts/`. Evaluate every `baseline/<variant>/gt` export after
+may read sealed files. Never pass them to `twin_correction/`. Evaluate every `baseline/<variant>/gt` export after
 checking the runs. An empty baseline folder or incomplete exports fail the check.
 Voxel counts use unique indices on a common grid. Extra and missed volumes are the
 two directional set differences in mm³. Registration displacement is evaluated at

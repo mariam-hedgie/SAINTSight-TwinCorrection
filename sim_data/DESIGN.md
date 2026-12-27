@@ -77,8 +77,8 @@ calib/<calib_id>/bag/, images/left_XXXX.png, right_XXXX.png, sealed/camera_truth
 Scaffold for review includes camera and board ADFs, launch helper script, recorder node,
 motion generator, exporter (voxel index -> phantom-frame cloud), evaluator harness, run layout.
 
-The tracker error model for run B is implemented in `sim_data/your_parts/tracker_error.py`.
-The following later-week functions remain stubs in `sim_data/your_parts/`.
+The tracker error model for run B is implemented in `sim_data/twin_correction/tracker_error.py`.
+The following later-week functions remain stubs in `sim_data/twin_correction/`.
 - Stereo calibration on sim ChArUco images (or plugging in Juan's OpencvCameraCalibration).
 - Stereo depth / point cloud from the rectified pair (classical SGBM vs FoundationStereo).
 - Registering the reconstructed surface to the twin and the correction update.
