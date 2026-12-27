@@ -2,7 +2,7 @@
 
 Run from the repo root with the pinned sibling repositories present. Mac tests need the
 Python dependencies in `sim_data/requirements.txt`. ROS commands run only in the VM or WSL.
-The four research functions in `your_parts/tracker_error.py` are intentionally unfinished.
+The tracker model in `your_parts/tracker_error.py` runs on the Mac without ROS.
 
 ```bash
 python3 -m pytest sim_data/tests -q
@@ -39,14 +39,49 @@ Contact may remove multiple voxels.
 
 ```bash
 bash "$S/run_sim.sh" gt run01 "$M" --start 0 --duration 5 --snapshots
+python3 "$S/check_run.py" "$A" --camera-only
+# Stop if either CameraInfo check fails.
 python3 "$S/export_gt.py" "$A"
 python3 "$S/check_run.py" "$A"
 ```
 
 Repeat under a new ID with `"$A/motion_true.csv"` as input and no further clipping.
-Run both Python commands on the new folder. The checker returns failure when snapshots
+Run all three Python commands on the new folder. The checker returns failure when snapshots
 are absent for a drilling run. Record the before snapshot before the first pose and
 the after snapshot after settling by including `--snapshots`.
+
+## Optional microscope burr check
+
+This separate diagnostic detects a dark, round burr in each rectified eye and returns
+the two centre pixels or a missing observation. It uses no tracker pose to choose a
+candidate. The size, darkness and row tolerances are provisional for the simulated sphere.
+
+```bash
+# Mac check with ideal circles, the default rig and the first 5 s of phantom01 motion
+python3 sim_data/scripts/check_burr.py --synthetic
+
+# VM only, after CameraInfo, eye ordering and orientation pass for the GT run
+python3 "$S/check_burr.py" --pair "$A/gt/left.png" "$A/gt/right.png"
+python3 "$S/check_burr.py" --gt-run "$A" > "$A/gt/synthetic_detections.json"
+python3 "$S/score_burr.py" "$A" "$A/gt/synthetic_detections.json" "$A/burr_review" --review
+```
+
+Use the same `--rig` calibration config as at capture. This expects the schema of
+`sim_data/config/rig.yaml`. The synthetic mode compares a clean projection and a
++1 mm marker-x pivot bias against the same image detections. Its ideal circles omit
+contact, occlusion and lighting. The bag mode reports timed pixel pairs and misses.
+Check a sample by hand for false matches. Acceptance alone cannot establish accuracy.
+For a tracker comparison, synchronize timestamps and independently register the camera.
+The visual target is the burr centre. The calibrated pivot and the contact point can differ.
+Use `--review` to save up to three accepted and three missed stereo pairs per phase
+for inspection before and during contact. The cross marks the detector's centre. The score report uses the interval from
+first to last removal as a proxy, excludes unmatched frames and uses the closest GT pose
+per eye within 10 ms. It requires a complete ordered GT pose stream. Confirm the simulator's
+coincident centre and pivot, visibility, eye order and timing before using `--verified`
+to produce `tip_cv_ambf.png` in a new output folder. To check a synthetic error variant,
+add `--variant synthetic_E7_r22` to the scorer. It uses only the sealed pre-registration
+trajectory for that prediction. Keep detection image-only and independent of this scorer.
+If this optional experiment fails, log it and continue with the baseline runs.
 
 ## Calibration
 
@@ -63,29 +98,69 @@ voxel completeness and the burr diameter printed in `ambf.log` on the first VM r
 
 ## Tracker variants
 
-Use a distinct variant for each error source and combination. Start with all sources off.
-For enabled sources provide `--config PATH` to the error script after completing the TODOs.
-Set registration noise, freeplay axis, model and size explicitly when applicable.
+Use one shared 5 s GT clip of phantom01 and one fresh folder per variant. Generate this
+week's 16 synthetic configurations from the repo root in the VM.
 
 ```bash
-B="$A/baseline/off"
-python3 "$S/apply_tracker_error.py" "$A/motion_true.csv" "$B/motion_tracker.csv" --seed 0
-bash "$S/run_sim.sh" baseline run01 --variant off --snapshots
-python3 "$S/export_gt.py" "$B"
-python3 "$S/check_run.py" "$B"
+python3 "$S/plan_experiments.py" "$SIM_OUT/synthetic_configs" --run-id run01 --experiment 1
+```
+
+Follow the printed commands one at a time. Skip the GT block if it already passed.
+Run synthetic_E0 manually first. Check its recording and export. E1 adds +1 mm along
+marker x, E2 adds 1 mm per axis of landmark noise on five touches, and E3 adds 1 mm
+of slow drift (provisional, not measured) with a new direction each second. E4–E7
+combine these sources. Match each of seeds 22, 23 and 24 across E2, E4, E6 and E7.
+The freeplay draw stays fixed. Each run logs actual draws and shifts in sealed/error_truth.yaml.
+Omit --experiment in a fresh directory to also generate the later sweeps, including the
+12 pivot directions and sizes on a second motion following the P1 experiment.
+
+The recorded motion is the reference. The model returns the trajectory
+the tracker-only twin would infer. All pose translations and shifts between functions use metres.
+
+- Pivot adds a fixed marker-frame bias to the calibrated tip. Set `offset_mm` in mm.
+- Registration draws noise once per run on `count` distinct touches, using `sigma_mm` per
+  world axis. The phantom stays fixed while the relative drill pose changes.
+- Freeplay models a burr that can move sideways relative to the marker. The returned
+  error is the estimated tip minus the actual tip. Set `size_mm` to the maximum one-sided
+  displacement and `axis_marker` to a verified unit shaft direction in marker coordinates.
+  Both synthetic models are provisional, not measured.
+  - `drift` smoothly interpolates between seeded random lateral directions every
+    `interval_s` seconds. This can move even when the drill is still.
+  - `motion` assumes the burr lags the nominal tip's lateral motion. It uses the dataset's
+    `pivot_marker_m` (metres) to include rotation about the marker. This backlash model
+    starts at zero, accumulates lateral steps up to the cap and holds its lag at rest.
+    Each step projects the lag back onto the current shaft's transverse plane.
+
+For a bench axis, subtract two pivot positions measured at different shaft lengths with
+the marker mounting unchanged, then normalize the difference. The two lateral models
+are invariant to reversing the shaft direction up to the random realization.
+For the simulator, check the tip frame's x-axis expressed in the marker frame against
+the shaft cursors in `DrillManager::toolCursorsPosUpdate`. The mesh has a separate rotation.
+
+After E0, an optional interactive runner accepts explicit variant names. It checks
+the GT and E0, refuses existing destinations and stops on a failed command. Run it
+outside tmux. Finish and exit all staged panes for each variant before the next one.
+This example selects two runs. Skip any variants already run manually.
+
+```bash
+python3 "$S/run_variants.py" run01 "$SIM_OUT/synthetic_configs" synthetic_E1 synthetic_E2_r22
 ```
 
 Each folder has its own `meta.yaml`, TF and bag. Only run validation and scoring tools
-may read sealed files. Never pass them to `your_parts/`. Use the week 1 overlap command
-after checking all runs. Replace I J K with the original hand prediction.
+may read sealed files. Never pass them to `your_parts/`. Evaluate every `baseline/<variant>/gt` export after
+checking the runs. An empty baseline folder or incomplete exports fail the check.
+Voxel counts use unique indices on a common grid. Extra and missed volumes are the
+two directional set differences in mm³. Registration displacement is evaluated at
+the true tip halfway through the sampled clip, a fixed site proxy for all runs. Replace I J K with the original hand prediction.
 
 ```bash
+python3 "$S/evaluate.py" "$A"
 python3 "$S/make_week1_figures.py" ../overleaf_drafts/week1 --gt "$A" \
   --repeat "$SIM_OUT/runs/repeat" --calib "$SIM_OUT/calib/calib01" \
-  --spot "$SIM_OUT/runs/spot" --prediction I J K --variant combined
+  --spot "$SIM_OUT/runs/spot" --prediction I J K --variant synthetic_E7_r22
 ```
 
-## P1 cross-check after pivot implementation
+## P1 pivot cross-check
 
 Use P1's own timed CSV and experiment directory. The replay script must receive a new
 output directory and zero additional pivot bias. Compare against a matching P1 default.
@@ -96,7 +171,7 @@ C=experiments/calibration_sensitivity
 R="$SIM_OUT/p1"
 mkdir -p "$R"
 python3 "$C/bag_to_csv.py" "$E/recordings/20261014_175256/rosbag" "$R/clip.csv" --start 98.5 --duration 30
-python3 "$S/apply_tracker_error.py" "$R/clip.csv" "$R/xplus/poses.csv" --pivot-offset-mm 1 0 0
+python3 "$S/apply_tracker_error.py" "$R/clip.csv" "$R/xplus/poses.csv" --tf-config "$E/config/tf_config_drill.yaml" --pivot-offset-mm 1 0 0
 python3 "$C/run_replay.py" "$R/xplus/poses.csv" "$R/replay_xplus" --experiment "$E" \
   --saint-repo "$SAINT_DIR" --pivot-offset-mm 0 0 0
 ```
