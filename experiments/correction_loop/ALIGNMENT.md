@@ -7,18 +7,25 @@ Mariam and Valerie. Drafted 2026-12-24, conventions agreed 2026-12-27.
 | Item | Agreed |
 |---|---|
 | Units | Metres between modules. The older P1 scripts in this folder work in millimetres internally |
-| Camera frame | Left rectified camera, +z away from the camera |
-| Ground truth | Set of removed voxel indices |
-| Metrics | Dice and HD95 on removed bone. Remaining-anatomy Dice is about 1 and says nothing |
-| Pivot offsets | In the drill marker frame. Corrected = applied - estimated |
-| P1 timing | Bag time = video time - 0.08 s |
+| Camera frame | Left rectified camera, metres: x right, y down, +z away from the camera |
+| Ground truth | Set of voxel indices removed after the 3 s hold |
+| Metrics | Dice and HD95 on removed bone. Remaining-anatomy Dice is about 1 and says nothing. The sim scorer has Dice only; Mariam adds HD95 |
+| Pivot offsets | In the drill marker frame. "Estimated" is the error the twin carries (tracker minus actual). Corrected = applied - estimated |
+| P1 timing | Bag time = video time - 0.08 s. P1 only |
 | Phantom pose | Assumed fixed, stated as a limitation |
 
 Checked: the sim spot test removed the predicted voxel, and P1 shows no axis flip between the
 CT grid and the volume frame. In the sim, `volume_info` gives the pose in the parent body
 (`phantom01_Anatomical_Origin`), so the parent's pose from the ADF is needed to reach world.
 
-Still open: is the SAINT sim world the tower marker frame? (Juan)
+Sim world:
+
+- **P1: tower marker frame.** `inverse(tower_marker) * drill_marker/local` matches
+  `drill_marker/measured_cp` to a median 0.015 mm (175256) and 0.064 mm (175203), taking "local"
+  to be the tracker frame. Run `check_sim_world.py`.
+- **phantom01: looks like the tracker frame** (the phantom is about 1.5 m from the origin). Not
+  checked on a bag.
+- Still to confirm with Juan: that "local" means the tracker frame.
 
 ## 2. Decided by test (2026-12-28)
 
