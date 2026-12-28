@@ -1,0 +1,8 @@
+# ambf_tf_plugin config for calibration runs: moves the virtual ChArUco board from a topic.
+transformations:
+  - TF world-charuco_board
+TF world-charuco_board:
+  parent: World
+  child: charuco_board
+  type: ROS
+  rostopic name: /sim_data/charuco_board/pose

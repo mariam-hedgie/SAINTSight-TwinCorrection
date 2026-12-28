@@ -1,0 +1,73 @@
+"""Week 1 voxel-set comparisons on the same phantom grid."""
+
+import numpy as np
+import yaml
+
+from .experiments import PROVISIONAL
+
+
+def variants(gt):
+    paths = sorted(path for path in (gt / "baseline").glob("*") if path.is_dir())
+    if not paths:
+        raise ValueError(f"No baseline variants under {gt}/baseline/<variant>/gt")
+    missing = [str(p) for p in paths if not (p / "gt/removed_voxels.npz").is_file()]
+    if missing:
+        raise ValueError("Missing removed_voxels.npz for " + ", ".join(missing))
+    return paths
+
+
+def load_grid(folder):
+    with np.load(folder / "gt/removed_voxels.npz") as data:
+        idx = data["indices"]
+        count = data["volume_count"]
+        dims = data["volume_dims"]
+    if (
+        count.shape != (3,)
+        or dims.shape != (3,)
+        or not np.isfinite([count, dims]).all()
+        or np.any(count <= 0)
+        or np.any(dims <= 0)
+        or idx.ndim != 2
+        or idx.shape[1] != 3
+        or not np.issubdtype(idx.dtype, np.integer)
+        or np.any(idx < 0)
+        or np.any(idx >= count)
+    ):
+        raise ValueError(f"Invalid voxel grid in {folder}")
+    return set(map(tuple, idx)), count, 1000 * dims / count
+
+
+def compare_grids(reference, other):
+    a, count, mm = reference
+    b, shape, voxel = other
+    if not np.array_equal(count, shape) or not np.allclose(mm, voxel, rtol=1e-7, atol=0):
+        raise ValueError("Grid mismatch")
+    if not a:
+        raise ValueError("Empty ground truth")
+    volume = float(np.prod(mm))
+    return {
+        "dice": 2 * len(a & b) / (len(a) + len(b)),
+        "removed_voxels": len(b),
+        "removed_mm3": len(b) * volume,
+        "extra_mm3": len(b - a) * volume,
+        "missed_mm3": len(a - b) * volume,
+    }
+
+
+def labels(settings):
+    exp = settings.get("experiment", {})
+    sources = settings.get("sources", [])
+    return {
+        "experiment_id": exp.get("id", ""),
+        "experiment_number": exp.get("number", ""),
+        "error_kind": settings.get("kind", "synthetic" if sources else "reference"),
+        "registration_seed": settings.get("config", {}).get("registration", {}).get("seed", "")
+        if "registration" in sources
+        else "",
+        "freeplay_status": PROVISIONAL if "freeplay" in sources else "",
+    }
+
+
+def truth(folder):
+    path = folder / "sealed/error_truth.yaml"
+    return yaml.safe_load(path.read_text()) if path.exists() else {}

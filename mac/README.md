@@ -19,14 +19,14 @@ Don't build ROS 2 on macOS itself. Run Ubuntu 24.04 ARM in VMware Fusion (Juan t
 2. Rename the share to **`smarts_lab`** (no space, spaces break the build).
 3. In the VM:
    ```bash
-   bash "/mnt/hgfs/smarts_lab/computer-assisted-surgery/mac/mount_shared_folder.sh"
+   bash "/mnt/hgfs/smarts_lab/SAINTSight-TwinCorrection/mac/mount_shared_folder.sh"
    ```
    If `/mnt/hgfs` is empty at first, run this once:
    `sudo vmhgfs-fuse .host:/ /mnt/hgfs -o allow_other`
 
 ## 3. Continue with the main README
 ```bash
-cd /mnt/hgfs/smarts_lab/computer-assisted-surgery
+cd /mnt/hgfs/smarts_lab/SAINTSight-TwinCorrection
 ```
 Then run "Setup" steps 2 to 5 from the main README. Code stays on the Mac (edit it in
 VS Code on the Mac); the build goes to `~/saint_build` inside the VM.

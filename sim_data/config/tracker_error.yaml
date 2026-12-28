@@ -1,0 +1,23 @@
+# All-off control template. See experiments.yaml for synthetic variants.
+# Pivot: 1 mm on one axis per run. Registration: 0.5 or 1.0 mm per axis on 1, 3 or 5 touches.
+# Freeplay is provisional, not measured. The sweep specifies one-sided travel.
+pivot:
+  enabled: false
+  seed: 11
+  offset_mm: [0, 0, 0]  # fixed marker-body vector, independent of the seed
+registration:
+  enabled: false
+  seed: 22
+  count: 1
+  sigma_mm: null       # standard deviation per W coordinate
+  attempt: 3
+  ids: [F_01, F_03, F_05, F_07, F_08, F_14]
+  # For P1 set --landmarks to the paired registration_output.json file.
+freeplay:
+  enabled: false
+  seed: 33
+  model: null          # drift (smooth lateral offsets) or motion (capped lag held at rest)
+  size_mm: null        # maximum one-sided displacement, mm
+  axis_marker: null    # verified unit direction in the marker body frame
+  interval_s: null     # drift only, seconds between random directions
+  pivot_marker_m: null # motion only, nominal marker-to-tip translation from the dataset TF, m

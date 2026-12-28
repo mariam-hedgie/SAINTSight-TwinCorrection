@@ -21,7 +21,7 @@ sudo apt install -y git tmux build-essential python3-venv python3-pip python-is-
   libboost-program-options-dev libopencv-dev nlohmann-json3-dev \
   libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
   gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly \
-  libgtkmm-3.0-dev libjsoncpp-dev
+  libgtkmm-3.0-dev libjsoncpp-dev python3-pyqt5
 
 [[ -f /etc/ros/rosdep/sources.list.d/20-default.list ]] || sudo rosdep init
 rosdep update

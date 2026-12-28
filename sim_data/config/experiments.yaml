@@ -1,0 +1,26 @@
+# Synthetic phantom01 experiments only. The short GT clip is shared by all variants.
+root_seed: 0
+clip: {start_s: 0, duration_s: 5}
+registration_seeds: [22, 23, 24]
+# Verified simulator cursor axis in the phantom01 marker frame. Recheck for other datasets.
+axis_marker: [1, 0, 0]
+experiment1:
+  pivot_mm: [1.0, 0.0, 0.0]
+  registration: {count: 5, sigma_mm: 1.0}
+  freeplay: {model: drift, size_mm: 1.0, interval_s: 1.0, seed: 33} # provisional, not measured
+  conditions:
+    E0: []
+    E1: [pivot]
+    E2: [registration]
+    E3: [freeplay]
+    E4: [pivot, registration]
+    E5: [pivot, freeplay]
+    E6: [registration, freeplay]
+    E7: [pivot, registration, freeplay]
+# Later sweeps. Experiment 2 repeats existing directions on a second motion.
+experiment2: {axes: [x, y, z], sizes_mm: [0.5, 1.0]}
+experiment3: {counts: [1, 3, 5], sigma_mm: [0.5, 1.0]}
+experiment4: {models: [drift, motion], sizes_mm: [0.5, 1.0, 1.5]} # provisional, not measured
+# Planned only: 5, correct rendered cameras with incorrect reconstruction calibration.
+# 6, 16 combinations of pivot, registration, freeplay and stereo error after correction works.
+# Compare no correction, tip only, bone surface only (primary), and both.

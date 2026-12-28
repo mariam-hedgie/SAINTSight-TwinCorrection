@@ -1,0 +1,7 @@
+# Simulated microscope pose in the volume frame, m. Same viewing direction as Juan's
+# main_camera_info.yaml, moved in from 0.690 m to 0.463 m, the median board distance in the C2
+# calibration. At 0.690 m the disparity would be negative (see rig.yaml).
+main_camera:
+  location: {x: -0.460159640663, y: 0.040729964616, z: -0.012900732561}
+  look at: {x: 0.000413748239528, y: -0.00386265281418, z: 0.00299429512531}
+  up: {x: -0.0341707275335, y: 0.0033084025628, z: 0.999410534191}
