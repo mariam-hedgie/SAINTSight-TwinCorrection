@@ -174,3 +174,14 @@ So the first real-cloud question is answered for the camera frame: the channel i
 Unlike random noise, a rigid bias passes through to the pivot estimate (through the inverse of J, so it can grow by up to about 1.5x on the weakest axis). Break-even, where the corrected error equals the uncorrected 1 mm, is a bias of roughly 0.7 to 0.9 mm. The tip-based pose has about 1.4 mm rms residual and shares the pivot error, so it is at or past break-even for a 1 mm error.
 
 This is why the pose, not the stereo noise, is the limiting item; a hand-eye capture with the rig (Farouk) is what would fix it.
+
+## Cloud in the volume frame (2026-12-27)
+
+`cloud_to_volume.py` maps the stereo channel at 228 s through the tip-based camera pose and the P1 registration into the phantom volume frame, and compares it with the post-drill CT.
+
+- **Voxel axes.** Tracked tip positions while drilling (116 to 224 s) fall on the really drilled stone with no axis flip between the CT segmentation grid and the volume frame: median 0.18 mm, 93% within the burr radius. The next best flip gives 0.26 mm and 58%.
+- **Channel against CT.** Distance from the stereo channel points to the real cavity wall or floor: median 1.35 mm, p90 2.53 mm.
+- **Leftover rigid error.** A translation-only fit moves the cloud 2.9 mm (volume x -1.7, y 0.4, z 2.3 mm) and leaves a 0.57 mm median. A partial channel can slide, so treat the vector as rough.
+- **Video to bag offset.** Fitting the two halves of the recording separately (84 to 155 s, 155 s on) both peak at -0.08 s, so bag = video - 0.08 s. The saved pose still uses -0.10 s; the two differ by one inlier.
+
+The alignment error is above the 0.7 to 0.9 mm break-even, so this pose cannot drive the correction.
