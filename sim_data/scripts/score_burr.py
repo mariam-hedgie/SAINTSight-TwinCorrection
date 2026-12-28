@@ -10,6 +10,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from saintsim import bag
+from saintsim.checks import settle_poses
 from saintsim.landmarks import xyz
 from saintsim.paths import SIM, external
 from saintsim.poses_csv import read_timed
@@ -158,6 +159,8 @@ def main():
         p, q = msg.pose.position, msg.pose.orientation
         stamps.append(bag.stamp_s(msg))
         poses.append([p.x, p.y, p.z, q.x, q.y, q.z, q.w])
+    skip = settle_poses(folder)
+    stamps, poses = stamps[skip:], poses[skip:]
     with np.load(folder / "gt/removed_voxels.npz") as data:
         events = data["event_stamp"][np.unique(data["event_id"])]
     detection = json.loads(args.detections.read_text())
