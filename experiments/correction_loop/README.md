@@ -185,3 +185,10 @@ This is why the pose, not the stereo noise, is the limiting item; a hand-eye cap
 - **Video to bag offset.** Fitting the two halves of the recording separately (84 to 155 s, 155 s on) both peak at -0.08 s, so bag = video - 0.08 s. The saved pose still uses -0.10 s; the two differ by one inlier.
 
 The alignment error is above the 0.7 to 0.9 mm break-even, so this pose cannot drive the correction.
+
+## Method and camera-pose options (2026-12-28)
+
+`compare_options.py` reruns the simulator with each corrected trajectory. Rigid point-to-plane
+ICP beat translation-only ICP, and a camera pose estimated from the drill tip gave no gain.
+Numbers and limits are in [ALIGNMENT.md](ALIGNMENT.md), section 2.
+
