@@ -83,6 +83,14 @@ add `--variant synthetic_E7_r22` to the scorer. It uses only the sealed pre-regi
 trajectory for that prediction. Keep detection image-only and independent of this scorer.
 If this optional experiment fails, log it and continue with the baseline runs.
 
+Every drilling run first publishes its first pose and holds it for 3 s before the
+`before` snapshot. The jump from the drill's spawn point to that pose can cut bone, by an
+amount that changes between runs. The checker and exporter ignore everything removed before
+the second pose. Do not compare these runs with runs recorded without the hold.
+The checker also fails a run whose drill falls more than 5 mm behind its commanded tip after
+the motion starts (read from `physics_log.csv`). This happened when the start pose was
+outside the bone volume: on entering it, the drill jumped 23 mm back and cut bone catching up.
+
 ## Calibration
 
 ```bash

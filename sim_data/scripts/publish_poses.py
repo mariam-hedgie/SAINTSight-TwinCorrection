@@ -55,6 +55,12 @@ def main():
     ap.add_argument(
         "--start-delay", type=float, default=2.0, help="silent seconds before the first pose"
     )
+    ap.add_argument(
+        "--settle",
+        type=float,
+        default=0.0,
+        help="publish the first pose and wait this many seconds before the before snapshot",
+    )
     ap.add_argument("--snapshots", type=external)
     a = ap.parse_args()
     import rclpy
@@ -72,11 +78,8 @@ def main():
                 raise RuntimeError(f"No subscriber on {a.topic}")
             time.sleep(0.1)
         time.sleep(a.start_delay)
-        if a.snapshots:
-            snapshot(node, a.snapshots / "before")
-        start = time.monotonic()
-        for due, i in zip(elapsed, indices):
-            time.sleep(max(0.0, start + due - time.monotonic()))
+
+        def send(i):
             x, y, z, qx, qy, qz, qw = poses[i].tolist()
             msg = PoseStamped()
             msg.header.frame_id = a.frame_id
@@ -85,6 +88,17 @@ def main():
             q = msg.pose.orientation
             q.x, q.y, q.z, q.w = qx, qy, qz, qw
             pub.publish(msg)
+
+        # The jump from the spawn point can cut bone, so finish it before the run starts.
+        if a.settle > 0:
+            send(0)
+            time.sleep(a.settle)
+        if a.snapshots:
+            snapshot(node, a.snapshots / "before")
+        start = time.monotonic()
+        for due, i in zip(elapsed, indices):
+            time.sleep(max(0.0, start + due - time.monotonic()))
+            send(i)
         time.sleep(3.0)
         if a.snapshots:
             snapshot(node, a.snapshots / "after")

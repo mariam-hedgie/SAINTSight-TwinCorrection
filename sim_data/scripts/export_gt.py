@@ -23,6 +23,7 @@ from saintsim.bag import (
     stamp_s,
     stereo_pairs,
 )
+from saintsim.checks import motion_start
 from saintsim.paths import external
 from saintsim.voxels import (
     VolumeInfo,
@@ -40,8 +41,8 @@ meta = yaml.safe_load((a.run_dir / "meta.yaml").read_text())
 bag = a.run_dir / "bag"
 out = external(a.run_dir / "gt")
 
-info, stamps, batches, colors = None, [], [], []
-for topic, msg, _ in read_messages(bag, [topics["voxels_removed"], topics["volume_info"]]):
+info, stamps, batches, colors, pose_stamps = None, [], [], [], []
+for topic, msg, _ in read_messages(bag, [topics[k] for k in ("voxels_removed", "volume_info", "drill_pose")]):
     if topic == topics["volume_info"]:
         p, q = msg.pose.position, msg.pose.orientation
         info = VolumeInfo(
@@ -50,12 +51,19 @@ for topic, msg, _ in read_messages(bag, [topics["voxels_removed"], topics["volum
             np.array(msg.dimensions, dtype=float),
             np.array(msg.voxel_count, dtype=float),
         )
+    elif topic == topics["drill_pose"]:
+        pose_stamps.append(stamp_s(msg))
     else:
         idx = np.array([[i.x, i.y, i.z] for i in msg.indices], dtype=np.int64).reshape(-1, 3)
         col = np.array([[c.r, c.g, c.b] for c in msg.colors], dtype=float).reshape(-1, 3) * 255
         stamps.append(stamp_s(msg))
         batches.append(idx)
         colors.append(col)
+
+# Drop removals made while the drill moved to its start pose.
+start = motion_start(a.run_dir, pose_stamps)
+kept = [event for event in zip(stamps, batches, colors) if event[0] >= start]
+stamps, batches, colors = map(list, zip(*kept)) if kept else ([], [], [])
 
 if info is None:
     sys.exit(

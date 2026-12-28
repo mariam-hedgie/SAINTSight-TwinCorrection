@@ -132,3 +132,11 @@ def test_publisher_order(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["publish_poses.py", str(csv), "--snapshots", str(tmp_path)])
     publisher.main()
     assert calls == ["before", 1.0, 2.0, "after"]
+
+    calls.clear()
+    second = tmp_path / "settle"
+    second.mkdir()
+    argv = ["publish_poses.py", str(csv), "--snapshots", str(second), "--settle", "3"]
+    monkeypatch.setattr(sys, "argv", argv)
+    publisher.main()
+    assert calls == [1.0, "before", 1.0, 2.0, "after"]

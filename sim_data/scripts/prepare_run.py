@@ -24,6 +24,7 @@ from saintsim.rig import write_rig
 
 SCRIPTS = SIM / "scripts"
 CONFIG = SIM / "config"
+SETTLE_S = 3.0  # hold at the first pose before a drilling run starts
 
 
 def read(path):
@@ -189,8 +190,11 @@ def prepare(a):
                 topics["drill_pose"],
                 "--frame-id",
                 "world",
+                "--settle",
+                SETTLE_S,
             ]
         )
+        meta["settle_s"] = SETTLE_S
         if a.snapshots:
             pub.extend(["--snapshots", folder])
         (folder / "qos.yaml").write_text(

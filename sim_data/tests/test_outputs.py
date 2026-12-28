@@ -187,6 +187,34 @@ def test_timing_and_export(monkeypatch, tmp_path):
         np.testing.assert_allclose(data["points_phantom"], [[-0.0005, -0.0015, 0.001]])
 
 
+def test_settle_removals_are_ignored(tmp_path):
+    from saintsim.checks import check
+
+    snapshots(tmp_path)
+    (tmp_path / "meta.yaml").write_text("settle_s: 3.0\n")
+    rows = [(topic, image_msg(t), 0) for topic in T["images"].values() for t in [10, 11, 12]]
+    rows.extend((T["drill_pose"], image_msg(t), 0) for t in [7, 10, 12])
+    volume = image_msg(9)
+    volume.voxel_count = [8, 6, 3]
+    rows.append((T["volume_info"], volume, 0))
+    for t, x in [(8, 0), (11, 3)]:  # the first is the jump to the start pose
+        event = image_msg(t)
+        event.indices = [Obj(x=x, y=1, z=2)]
+        rows.append((T["voxels_removed"], event, 0))
+
+    def physics_log(lag):
+        lines = ["wall_s,removed,tip_err_mm", "1,4,23", "2,0,0", f"4,1,{lag}", "5,0,0.1", "6,"]
+        (tmp_path / "physics_log.csv").write_text("\n".join(lines))
+
+    assert not check(tmp_path, "gt", T, rows)  # no physics log
+    physics_log(22.9)  # stuck during the motion
+    assert not check(tmp_path, "gt", T, rows)
+    physics_log(1.9)  # the 23 mm before the motion starts does not count
+    assert check(tmp_path, "gt", T, rows)
+    (tmp_path / "meta.yaml").unlink()
+    assert not check(tmp_path, "gt", T, rows)
+
+
 def test_camera_checks():
     from saintsim.checks import camera_matches
 
