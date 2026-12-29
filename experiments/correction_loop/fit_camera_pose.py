@@ -13,7 +13,7 @@ import argparse
 import numpy as np
 
 LRANGE = (0.0, 15.0)
-VIDEO_TO_BAG_S = 0.03  # bag time = video time + 0.03 s (from the calibration_sensitivity writeup)
+VIDEO_TO_BAG_S = -0.08  # bag time = video time - 0.08 s. P1 recording only.
 
 
 def kabsch(A, B):

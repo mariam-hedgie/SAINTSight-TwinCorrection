@@ -88,7 +88,7 @@ Caveats:
 The microscope-to-volume transform is not stored anywhere in Juan's P1 data or the SAINT repos. What exists:
 
 - **Phantom in the sim world:** `config/registration_output.json` gives the volume pose (position -0.0534, 0.0130, 0.0956 m; rpy -3.1386, 0.0120, -1.6716 rad), registered with the pointer. Fiducial errors are 0.1 to 0.5 mm.
-- **Tool poses in that world:** `/atracsys/drill_marker/measured_cp` (replayed by `run_replay.py`) plus the pivot in `tf_config_drill.yaml`. `measured_cp` and `local/measured_cp` differ, and the marker definitions put the drill and pointer "reference: tower_marker", so the sim world is probably the tower marker frame. Not confirmed.
+- **Tool poses in that world:** `/atracsys/drill_marker/measured_cp` (replayed by `run_replay.py`) plus the pivot in `tf_config_drill.yaml`. `measured_cp` and `local/measured_cp` differ, and the marker definitions put the drill and pointer "reference: tower_marker", so the sim world is probably the tower marker frame. Confirmed for P1 on 2026-12-28 (ALIGNMENT.md), taking `local` to be the tracker frame.
 - **Tower marker:** `/atracsys/tower_marker/measured_cp` is static in the tracker frame (std 0.1 mm, at about z = 1.34 m). It tells us the frame the tools are expressed in, not where the microscope is.
 - **Sim cameras are not the microscope.** `main_camera` in the launch/ADF is a viewpoint looking at the volume origin from (-0.686, 0.063, -0.021) m, and `stereoL/R` use a 50 mm eye separation. The real microscope baseline is 26.5 mm.
 - **Hand-eye code exists but is for another setup.** `ambf_registration_plugin` has hand-eye calibration (robot vs marker), and `registration_pipeline/config/calibration_param_config.json` points at `hand_eye_X_0411.npy` on another machine (Twin-S, ZED camera). No microscope result is in the data.
@@ -116,8 +116,9 @@ Scripts: `batch_stereo.py` (stereo on frames of the video), `tracker_tips.py` (t
 | burr ball, offset +0.03 s | 76 | 62 | 1.52 mm |
 | burr ball, offset -0.10 s | 76 | 71 | 1.36 mm (median 1.23) |
 | burr ball, offset -0.10 s, 2 mm limit | 76 | 61 | 1.18 mm |
+| burr ball, offset -0.08 s (saved, 2026-12-28) | 76 | 72 | 1.33 mm (median 1.23) |
 
-Tracked tip to detected burr centre: 2.2 mm along the drill axis (so the pivot tip is not the ball centre).
+Tracked tip to detected burr centre: 2.1 mm along the drill axis (so the pivot tip is not the ball centre).
 
 What this does and does not say:
 - **Not sub-millimetre.** Typical residual is 1 to 1.4 mm, with many frames at 0.2 to 0.8 mm (115 to 150 s) and a few bad ones (190 s, 205 to 206 s at 11 to 14 mm, probably a wrong detection).
@@ -154,11 +155,11 @@ So the first real-cloud question is answered for the camera frame: the channel i
 
 ## Floor check on the tip-based pose (2026-12-23)
 
-`floor_check.py` tests `results/camera_pose.json` without any tip detection. At 228 s the channel floor is unoccluded. While the drill cuts, the tracked tip is on that floor, or above it where the cut was not yet full depth, never below it. So project the tracked tip (pose, offset -0.10 s) into that frame and compare its height above the stone plane with the floor height at the same pixel. Output `results/floor_check.txt`.
+`floor_check.py` tests `results/camera_pose.json` without any tip detection. At 228 s the channel floor is unoccluded. While the drill cuts, the tracked tip is on that floor, or above it where the cut was not yet full depth, never below it. So project the tracked tip (pose, offset -0.08 s) into that frame and compare its height above the stone plane with the floor height at the same pixel. Output `results/floor_check.txt`.
 
-- 193 samples (0.5 s steps, 116 to 224 s) land over the final channel.
+- 192 samples (0.5 s steps, 116 to 224 s) land over the final channel.
 - Tip minus floor: median +2.4 mm (above the floor, as expected while hovering or cutting a first pass), std 3.0 mm.
-- **Lower envelope:** min -1.8 mm, p2 -0.6, p5 -0.4. So the pose does not put the tip below the floor by more than about half a millimetre for 95% of samples. That bounds a vertical (depth) pose error to roughly 0.5 mm in the direction that would put the tip too deep. It says nothing about error the other way (pose too high), and it inherits the stereo floor depth (5.2 mm, probably 1 to 1.5 mm too shallow). If the true floor is deeper, the same check would allow the pose to be lower by that much.
+- **Lower envelope:** min -1.9 mm, p2 -0.4, p5 -0.3. So the pose does not put the tip below the floor by more than about half a millimetre for 95% of samples. That bounds a vertical (depth) pose error to roughly 0.5 mm in the direction that would put the tip too deep. It says nothing about error the other way (pose too high), and it inherits the stereo floor depth (5.2 mm, probably 1 to 1.5 mm too shallow). If the true floor is deeper, the same check would allow the pose to be lower by that much.
 - **Not tested:** in-plane position and rotation about the plate normal. The plate outline could constrain them, but its dimensions and screw positions are not in the repo and its place in the volume needs Mariam's frame conventions. The channel itself could (shape to shape), but that is the quantity the correction is trying to measure.
 
 ## Rigid bias sweep (2026-12-23)
@@ -180,8 +181,16 @@ This is why the pose, not the stereo noise, is the limiting item; a hand-eye cap
 `cloud_to_volume.py` maps the stereo channel at 228 s through the tip-based camera pose and the P1 registration into the phantom volume frame, and compares it with the post-drill CT.
 
 - **Voxel axes.** Tracked tip positions while drilling (116 to 224 s) fall on the really drilled stone with no axis flip between the CT segmentation grid and the volume frame: median 0.18 mm, 93% within the burr radius. The next best flip gives 0.26 mm and 58%.
-- **Channel against CT.** Distance from the stereo channel points to the real cavity wall or floor: median 1.35 mm, p90 2.53 mm.
-- **Leftover rigid error.** A translation-only fit moves the cloud 2.9 mm (volume x -1.7, y 0.4, z 2.3 mm) and leaves a 0.57 mm median. A partial channel can slide, so treat the vector as rough.
-- **Video to bag offset.** Fitting the two halves of the recording separately (84 to 155 s, 155 s on) both peak at -0.08 s, so bag = video - 0.08 s. The saved pose still uses -0.10 s; the two differ by one inlier.
+- **Channel against CT.** Distance from the stereo channel points to the real cavity wall or floor: median 1.33 mm, p90 2.51 mm.
+- **Leftover rigid error.** A translation-only fit moves the cloud 2.7 mm (volume x -1.6, y 0.3, z 2.2 mm) and leaves a 0.57 mm median. A partial channel can slide, so treat the vector as rough.
+- **Video to bag offset.** Fitting the two halves of the recording separately (84 to 155 s, 155 s on) both peak at -0.08 s, so bag = video - 0.08 s (P1 only). The saved pose was refit at -0.08 s on 2026-12-28; the numbers here use it.
+- **Sim world.** For P1 it is the tower marker frame (`check_sim_world.py`, see ALIGNMENT.md).
 
 The alignment error is above the 0.7 to 0.9 mm break-even, so this pose cannot drive the correction.
+
+## Method and camera-pose options (2026-12-28)
+
+`compare_options.py` reruns the simulator with each corrected trajectory. Rigid point-to-plane
+ICP beat translation-only ICP, and a camera pose estimated from the drill tip gave no gain.
+Numbers and limits are in [ALIGNMENT.md](ALIGNMENT.md), section 2.
+
