@@ -12,6 +12,7 @@ pair, so depth is `Z = f B / (d + cx_right - cx_left)`.
 # Fast-FoundationStereo runs on its own (its package names clash with FoundationStereo's)
 ~/fs_venv/bin/python compare.py --ffs-dir ../../../external/Fast-FoundationStereo \
     --ffs-ckpt ~/ffs_weights/23-36-37/model_best_bp2_serialize.pth --out results/compare_ffs.csv
+python p1_compare.py --help   # the same methods on real P1 frames
 python -m pytest -q      # renderer and scorer checks (needs cv2, scipy, pytest)
 ```
 
@@ -39,6 +40,26 @@ Median absolute depth error against ground truth, range over cases, mm:
   FoundationStereo uses `23-51-11` with 32.
 - Full-resolution FoundationStereo was not run: an attempt stalled for over 10 minutes with the
   GPU shared, probably out of free memory.
+
+## P1 frames (2026-12-28, partial, `results/p1_compare.csv`)
+
+Frames at 100 s (before drilling, plane reference), 196 and 228 s, rectified once with `rectify()`
+so every method gets the same images. Scored with `real_cavity.py` and `cloud_to_volume.py`
+(`p1_compare.py`).
+
+| Method | time per frame | pixels with depth | flat stone noise (196 / 228 s) | channel area, depth at 228 s | distance to CT, median / p90 |
+|---|---|---|---|---|---|
+| SGBM, full resolution | 0.20 to 0.25 s (CPU, shared) | 24 to 27% | no channel found | none | none |
+| SGBM, half resolution | 0.03 s (CPU, shared) | 41 to 55% | 0.76 / 0.73 mm | 1.5 mm2, 2.4 mm (noise, not the channel) | 7.5 / 8.4 mm (not meaningful) |
+| FoundationStereo, half resolution | pending | 100% | 0.11 / 0.12 mm | 185 mm2, 5.2 mm | 1.33 / 2.51 mm |
+| Fast-FoundationStereo, half and full | pending | pending | pending | pending | pending |
+
+- SGBM fails on the real stone, which has very little texture. Feature matches also show the
+  rectified pair about 2 px off vertically (median of 171 matches at 100 s), probably because the
+  calibration is from another session. Its settings are those of the synthetic test, not tuned here.
+- The FoundationStereo row uses the disparities saved by the 2026-12-21 batch run (same rectified
+  images, checked byte for byte). Fast-FoundationStereo and all network times wait for an idle GPU.
+- The camera pose was fitted on FoundationStereo clouds, so distance to CT may favour it.
 
 ## What this does not show
 

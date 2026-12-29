@@ -3,8 +3,11 @@
 Run in WSL with a venv that has numpy, scipy, opencv, pynrrd and yaml. Inputs outside the repo:
 ~/saint_data/P1, ~/calib_out, ~/fs_out/late (stereo frames), ~/saint_runs/p1_align/tracker.npz
 (from tracker_tips.py). Output goes to ~/saint_runs/p1_align/.
+
+  python cloud_to_volume.py                              # frames from ~/fs_out
+  python cloud_to_volume.py --frames DIR --out DIR       # one stereo method's frames
 """
-import glob, itertools, json, os, sys
+import argparse, glob, itertools, json, os, sys
 from pathlib import Path
 import cv2, nrrd, numpy as np, yaml
 from scipy.ndimage import binary_dilation, binary_erosion
@@ -16,6 +19,10 @@ sys.path.insert(0, str(repo))
 import real_cavity as rc
 
 home = Path.home()
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument("--frames", type=Path, default=home / "fs_out", help="searched for t0100.00 and t0228.00")
+ap.add_argument("--out", type=Path, default=home / "saint_runs/p1_align", help="for channel_in_volume.npz")
+args = ap.parse_args()
 B = home / "saint_data/P1/Users/juan95/research/saint_project/experiments/digita-twin-analysis/organized_recordings/P1/with-assistance"
 Y = yaml.safe_load((B / "phantom/PL10_D00_box_dental.seg.yaml").read_text())
 
@@ -73,7 +80,7 @@ cav = grid_mm(flips)
 # 2. Stereo channel points.
 calib = rc.read_calib(str(home / "calib_out"))
 folders = {}
-for p in glob.glob(str(home / "fs_out/**/disp.npy"), recursive=True):
+for p in glob.glob(str(args.frames / "**/disp.npy"), recursive=True):
     folders.setdefault(Path(p).parent.name, Path(p).parent)
 ref_dir, end_dir = folders.get("t0100.00"), folders.get("t0228.00")
 print("frames:", ref_dir, end_dir)
@@ -104,5 +111,6 @@ for _ in range(100):
     shift = (surf[i[keep]] - pts[keep]).mean(0)
 dd = tree.query(pts + shift)[0]
 print("translation-only fit: shift (mm)", shift.round(2), "size %.2f, median after %.2f" % (np.linalg.norm(shift), np.median(dd)))
-out = home / "saint_runs/p1_align"
+out = args.out
+out.mkdir(parents=True, exist_ok=True)
 np.savez(out / "channel_in_volume.npz", points_mm=pts, flips=flips, W_V_mm=W_V, shift_mm=shift)
