@@ -2,6 +2,8 @@
 
 import numpy as np
 import yaml
+from scipy.ndimage import binary_erosion
+from scipy.spatial import cKDTree
 
 from .experiments import PROVISIONAL
 
@@ -37,6 +39,27 @@ def load_grid(folder):
     return set(map(tuple, idx)), count, 1000 * dims / count
 
 
+def _surface_mm(indices, mm):
+    """Surface voxel centres in a common grid frame, using six face neighbours."""
+    points = np.asarray(list(indices), dtype=np.intp)
+    # Crop to the removal, then restore the origin before measuring distances.
+    origin = points.min(axis=0)
+    local = points - origin
+    mask = np.zeros(local.max(axis=0) + 1, dtype=bool)
+    mask[tuple(local.T)] = True
+    return (np.argwhere(mask & ~binary_erosion(mask)) + origin) * mm
+
+
+def _hd95_mm(a, b, mm):
+    """Match calibration_sensitivity/compare_volumes.py on removed bone."""
+    if not b:
+        return float("nan")
+    pa, pb = _surface_mm(a, mm), _surface_mm(b, mm)
+    ab = cKDTree(pb).query(pa)[0]
+    ba = cKDTree(pa).query(pb)[0]
+    return float(max(np.percentile(ab, 95), np.percentile(ba, 95)))
+
+
 def compare_grids(reference, other):
     a, count, mm = reference
     b, shape, voxel = other
@@ -47,6 +70,7 @@ def compare_grids(reference, other):
     volume = float(np.prod(mm))
     return {
         "dice": 2 * len(a & b) / (len(a) + len(b)),
+        "hd95_mm": _hd95_mm(a, b, mm),
         "removed_voxels": len(b),
         "removed_mm3": len(b) * volume,
         "extra_mm3": len(b - a) * volume,

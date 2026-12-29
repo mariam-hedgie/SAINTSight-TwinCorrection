@@ -4,7 +4,8 @@ Also scores a calibration against the sealed truth if --calib is given.
 
   python3 sim_data/scripts/evaluate.py <run_dir> [--corrected corrected.npz] [--calib my_calib.yaml]
 
-Compare every exported baseline directly on volume indices. Corrected metrics are a later stage.
+Report removed-bone Dice and surface HD95 in mm for each baseline.
+HD95 is null for an empty prediction. Corrected metrics are a later stage.
 """
 
 import argparse
@@ -47,10 +48,10 @@ def main():
     ref = load_grid(folder)
     report = {"run": folder.name, "gt_voxels": len(ref[0]), "baseline": {}}
     for path in paths:
-        report["baseline"][path.name] = {
-            **labels(truth(path)),
-            **compare_grids(ref, load_grid(path)),
-        }
+        metrics = compare_grids(ref, load_grid(path))
+        if np.isnan(metrics["hd95_mm"]):
+            metrics["hd95_mm"] = None  # JSON has no NaN literal.
+        report["baseline"][path.name] = {**labels(truth(path)), **metrics}
     if args.corrected:
         from twin_correction.metrics import compare
 
