@@ -1,0 +1,6 @@
+comparison,radius_mm,dice,hd95_mm,removed_voxels,removed_mm3,extra_mm3,missed_mm3
+"SAINT vs capsule, commanded path, 1.8 mm",1.8,0.8027,0.495,1140,48.8775,0.0429,23.9671
+"SAINT vs capsule, commanded path, best radius",2.05,0.9655,0.35,1668,71.5155,1.8436,3.1299
+"SAINT vs capsule, actual path, 1.8 mm",1.8,0.7615,0.495,1044,44.7615,0.0,28.0402
+"SAINT vs capsule, actual path, best radius",2.1,0.9784,0.35,1685,72.2444,1.2862,1.8436
+"SAINT vs SAINT, same motion repeated",,0.9685,0.35,1765,75.6744,3.773,0.9004
