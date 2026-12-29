@@ -1,0 +1,6 @@
+48 frames, camera travels 55.4 mm, keyframes 15
+position error from the first frame: rms 1.252 mm, max 3.059 mm
+after rigid alignment: rms 0.858 mm
+for scale, assuming no motion at all would give rms 11.511 mm
+path extent, estimated vs true (mm): [15.87 15.27  6.08] vs [16. 16.  6.]
+peak GPU memory 4.3 GB
