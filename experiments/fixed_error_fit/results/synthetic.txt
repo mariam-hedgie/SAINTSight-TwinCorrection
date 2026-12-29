@@ -1,0 +1,35 @@
+20 trials, errors in mm. Injected: burr 1.0, registration 0.5 mm + 0.5 deg, noise 0.1.
+
+                                   burr med  p90  reg med  p90  unmeasured dirs
+depth 0.5 mm, composite              0.02   0.12     0.05   0.14    0.3
+depth 0.5 mm, labeled                0.02   0.02     0.05   0.09    0.0
+depth 1.5 mm, composite              0.01   0.02     0.05   0.09    0.0
+depth 1.5 mm, labeled                0.01   0.02     0.06   0.09    0.0
+depth 3.0 mm, composite              0.01   0.02     0.07   0.11    0.0
+depth 3.0 mm, labeled                0.01   0.02     0.07   0.11    0.0
+
+Stress cases, labeled fit, depth 3.0 mm (and 0.5 where marked)
+                                   burr med  p90  reg med  p90  unmeasured dirs
+noise 0.3                            0.05   0.07     0.20   0.35    0.0
+cloud bias 0.5 (camera, depth)       0.48   0.51     0.51   0.54    0.0
+cloud bias 1.0                       0.96   1.03     1.00   1.04    0.0
+freeplay 0.5 drifting                0.32   0.47     0.07   0.11    0.0
+freeplay 1.0 drifting                0.80   0.97     0.07   0.11    0.0
+fixed drill orientation              0.01   0.02     0.07   0.11    0.0
+flat phantom top                     0.01   0.02     0.46   0.51    3.0
+registration only, no pivot          0.01   0.02     0.07   0.11    0.0
+fixed drill orientation, 0.5 mm      0.02   0.03     0.05   0.09    0.0
+
+Example report: flat top, 0.5 mm cut, one trial
+  burr x   +0.891 +- 0.013 mm
+  burr y   -0.001 +- 0.012 mm
+  burr z   -0.481 +- 0.005 mm
+  reg tx   -0.001 +- 1.000 mm
+  reg ty   +0.002 +- 1.000 mm
+  reg tz   +0.412 +- 0.006 mm
+  reg rx   -0.306 +- 0.013 deg
+  reg ry   -0.079 +- 0.010 deg
+  reg rz   -0.000 +- 1.000 deg
+  unmeasured (no information): -0.99 reg ty
+  unmeasured (no information): +0.98 reg rz, -0.22 reg tx
+  unmeasured (no information): -0.97 reg tx, -0.22 reg rz

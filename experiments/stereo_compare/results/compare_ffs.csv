@@ -1,0 +1,17 @@
+case,method,true_depth_mm,plate_abs_mm,floor_abs_mm,floor_bias_mm,wall_abs_mm,channel_depth_mm,floor_valid,valid,seconds
+d2.0_x,fast_foundation_half,2.0,0.0115,0.0176,-0.0126,0.1942,1.9773,1.0,1.0,0.3467
+d2.0_x,fast_foundation_full,2.0,0.0057,0.0065,-0.0036,0.0327,1.9982,1.0,1.0,1.1006
+d2.0_y,fast_foundation_half,2.0,0.0115,0.0113,-0.003,0.3915,1.9854,1.0,1.0,0.3796
+d2.0_y,fast_foundation_full,2.0,0.0054,0.0098,-0.0091,0.0462,1.9923,1.0,1.0,1.2403
+d4.0_x,fast_foundation_half,4.0,0.0107,0.0182,0.015,0.3405,4.0071,1.0,1.0,0.3746
+d4.0_x,fast_foundation_full,4.0,0.0055,0.0069,0.0032,0.0544,4.0054,1.0,1.0,1.1955
+d4.0_y,fast_foundation_half,4.0,0.0111,0.021,-0.0019,0.7163,3.9872,1.0,1.0,0.3512
+d4.0_y,fast_foundation_full,4.0,0.0052,0.0076,0.0047,0.1011,4.0062,1.0,1.0,1.214
+d6.5_x,fast_foundation_half,6.5,0.0104,0.0166,-0.0055,0.6279,6.4874,1.0,1.0,0.4444
+d6.5_x,fast_foundation_full,6.5,0.0055,0.0061,-0.0031,0.0957,6.499,1.0,1.0,1.1652
+d6.5_y,fast_foundation_half,6.5,0.0112,0.0132,-0.0011,1.438,6.4878,1.0,1.0,0.4406
+d6.5_y,fast_foundation_full,6.5,0.0052,0.0068,-0.003,0.157,6.4985,1.0,1.0,1.1469
+d6.5_y_weak_texture,fast_foundation_half,6.5,0.014,0.0214,0.0035,5.4833,6.5002,1.0,1.0,0.3663
+d6.5_y_weak_texture,fast_foundation_full,6.5,0.0112,0.0217,0.0106,0.2157,6.5175,1.0,1.0,1.1604
+d6.5_y_noisy,fast_foundation_half,6.5,0.0117,0.0167,-0.0012,1.532,6.4889,1.0,1.0,0.5422
+d6.5_y_noisy,fast_foundation_full,6.5,0.0097,0.0102,0.0054,0.2172,6.5112,1.0,1.0,1.3535
