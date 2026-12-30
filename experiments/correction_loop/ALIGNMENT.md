@@ -9,7 +9,8 @@ Mariam and Valerie. Drafted 2026-12-24, conventions agreed 2026-12-27.
 | Units | Metres between modules. The older P1 scripts in this folder work in millimetres internally |
 | Camera frame | Left rectified camera, metres: x right, y down, +z away from the camera |
 | Ground truth | Set of voxel indices removed after the 3 s hold |
-| Metrics | Dice and HD95 on removed bone. Remaining-anatomy Dice is about 1 and says nothing. The sim scorer has Dice only; Mariam adds HD95 |
+| Metrics | Dice and HD95 on removed bone. Remaining-anatomy Dice is about 1 and says nothing. Both are in `sim_data/saintsim/scoring.py` |
+| Burr radius | 1.8 mm for real cuts, 2.1 mm for fits to cuts made in the simulator (`fixed_error_fit/fit.py`) |
 | Pivot offsets | In the drill marker frame. "Estimated" is the error the twin carries (tracker minus actual). Corrected = applied - estimated |
 | P1 timing | Bag time = video time - 0.08 s. P1 only |
 | Phantom pose | Assumed fixed, stated as a limitation |
@@ -54,8 +55,9 @@ assumed. The drill sometimes sticks and fails the run checks; rerun those.
 
 - **Static phantom assumption:** stated as a limitation. Testing it (adhesive markers,
   landmarks) is not planned.
-- Start-jump fix: tested on WSL only, not on the Mac VM.
+- The 3 s hold cuts bone before scoring starts, by a different amount in each of E0 to E7. Plan:
+  start the drill just off the bone and redo the true run, its repeat and E0 to E7 before the
+  settings are frozen. The start-jump fix itself has now passed on WSL and the Mac VM.
 - Paper wording of the pose-limitation paragraph.
-- Whether the sim cameras should copy the real microscope (baseline 26.5 mm, 1920x1080).
 - How to score per segment and direction (the same offset costs very different Dice depending
   on channel direction).

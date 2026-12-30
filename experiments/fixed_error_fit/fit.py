@@ -25,13 +25,18 @@ NAMES = ["burr x", "burr y", "burr z", "reg tx", "reg ty", "reg tz", "reg rx", "
 # One unit of each parameter: 1 mm, 1 mm, 1 degree. Also the default prior sigma.
 SCALE = np.array([1.0] * 6 + [np.pi / 180] * 3)
 
+BURR_RADIUS = 1.8            # mm. The 3.6 mm burr itself, for real cuts
+# mm. SAINT removes voxels as if the burr were this large (experiments/removal_model: best
+# radius on the actual burr path, 0.35 mm voxels). Use it for cuts made in the simulator.
+SIMULATED_CUT_RADIUS = 2.1
+
 
 @dataclass
 class Drill:
     R: np.ndarray            # K x 3 x 3, marker orientation in W
     o: np.ndarray            # K x 3, marker origin in W
     p0: np.ndarray           # nominal burr centre in D
-    radius: float = 1.8      # 3.6 mm burr, as in run_replay.py
+    radius: float = BURR_RADIUS  # SIMULATED_CUT_RADIUS for clouds of simulated cuts
     valid: np.ndarray = None  # K-1 bools: segment k..k+1 was drilling without a dropout
 
     def __post_init__(self):
