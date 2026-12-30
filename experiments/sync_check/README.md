@@ -8,6 +8,10 @@ tool motion seen by both. Positions may be 1D or 3D, in different frames, with e
 - `match_peaks`: fit each reversal of the motion (0.35 s half window), take the median time
   difference over matched reversals.
 
+Offsets outside +-0.5 s cannot be found. Both functions warn when a lag within +-10 s fits
+clearly better than any inside the search, or when nothing inside correlates above 0.9 (clocks
+further apart, or poor data). If it warns, align the clocks and rerun.
+
 ## Synthetic results (2026-12-29, `results/synthetic.csv`)
 
 30 s with a 3 s still pause, 15 mm amplitude, tracker 300 Hz (0.1 mm noise, one 1 s gap),

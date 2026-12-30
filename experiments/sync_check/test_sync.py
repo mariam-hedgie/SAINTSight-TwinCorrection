@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pytest
 
@@ -28,3 +30,20 @@ def test_positive_offset_means_camera_clock_is_later():
 def test_nan_without_reversals():
     t = np.linspace(0, 5, 1500)
     assert np.isnan(sync.match_peaks(t, t, t[::10], t[::10])[0])
+
+
+@pytest.mark.parametrize("method", [sync.correlate, sync.match_peaks])
+@pytest.mark.parametrize("offset", [0.8, -2.0, 30.0])
+def test_warns_when_clocks_are_far_apart(offset, method):
+    for hz in (None, 0.6):
+        with pytest.warns(UserWarning, match="clocks"):
+            method(*records(offset, hz))
+
+
+@pytest.mark.parametrize("method", [sync.correlate, sync.match_peaks])
+def test_no_warning_inside_the_search(method):
+    for offset in (0.0, -0.08, 0.45):
+        for hz in (None, 0.3, 0.6, 1.0):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                method(*records(offset, hz))
