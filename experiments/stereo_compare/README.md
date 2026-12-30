@@ -12,20 +12,21 @@ pair, so depth is `Z = f B / (d + cx_right - cx_left)`.
 # Fast-FoundationStereo runs on its own (its package names clash with FoundationStereo's)
 ~/fs_venv/bin/python compare.py --ffs-dir ../../../external/Fast-FoundationStereo \
     --ffs-ckpt ~/ffs_weights/23-36-37/model_best_bp2_serialize.pth --out results/compare_ffs.csv
+python p1_compare.py --help   # the same methods on real P1 frames
 python -m pytest -q      # renderer and scorer checks (needs cv2, scipy, pytest)
 ```
 
-## Results (2026-12-28, 8 cases, `results/compare.csv` and `results/compare_ffs.csv`)
+## Results (2026-12-29, 8 cases, `results/compare.csv` and `results/compare_ffs.csv`)
 
 Median absolute depth error against ground truth, range over cases, mm:
 
 | Method | plate | channel floor | channel walls | measured depth, worst error | pixels with depth | time per frame |
 |---|---|---|---|---|---|---|
-| SGBM, full resolution | 0.14 | 0.14 to 0.15 | 0.10 to 0.55 | 0.03 | 96 to 97% | 0.11 to 0.15 s (CPU) |
-| SGBM, half resolution | 0.29 to 0.30 | 0.27 to 0.34 | 0.20 to 0.68 | 0.08 | 96 to 97% | 0.02 s (CPU) |
-| FoundationStereo, half resolution | 0.01 to 0.02 | 0.01 to 0.03 | 0.12 to 0.56 (weak texture 2.7) | 0.03 | 100% | 3.3 to 5.4 s, see below |
-| Fast-FoundationStereo, half resolution | 0.01 | 0.01 to 0.02 | 0.19 to 1.5 (weak texture 5.5) | 0.02 | 100% | 0.35 to 0.54 s, see below |
-| Fast-FoundationStereo, full resolution | 0.005 to 0.01 | 0.006 to 0.02 | 0.03 to 0.22 | 0.02 | 100% | 1.1 to 1.4 s, see below |
+| SGBM, full resolution | 0.14 | 0.14 to 0.15 | 0.10 to 0.55 | 0.03 | 96 to 97% | 0.07 to 0.09 s (CPU) |
+| SGBM, half resolution | 0.29 to 0.30 | 0.27 to 0.34 | 0.20 to 0.68 | 0.08 | 96 to 97% | 0.013 to 0.016 s (CPU) |
+| FoundationStereo, half resolution | 0.01 to 0.02 | 0.01 to 0.03 | 0.12 to 0.56 (weak texture 2.7) | 0.03 | 100% | 1.0 to 1.2 s |
+| Fast-FoundationStereo, half resolution | 0.01 | 0.01 to 0.02 | 0.19 to 1.5 (weak texture 5.5) | 0.02 | 100% | 0.11 to 0.13 s |
+| Fast-FoundationStereo, full resolution | 0.005 to 0.01 | 0.006 to 0.02 | 0.03 to 0.22 | 0.02 | 100% | 0.41 to 0.48 s |
 
 "Measured depth" is the floor below a plane fitted to the plate, as `real_cavity.py` does it.
 
@@ -33,12 +34,35 @@ Median absolute depth error against ground truth, range over cases, mm:
 - Fast-FoundationStereo at full resolution is the most accurate, mainly at the channel walls. At
   half resolution it is worse than FoundationStereo on the walls and about the same elsewhere.
 - Every method reads the 6.5 mm channel as 6.43 to 6.52 mm.
-- **The network times are not usable.** Another training job held the GPU at about 90%
-  during the run. Rerun on an idle GPU before quoting a time.
+- Times are from a rerun on an idle RTX 5070 Ti; the errors are the same as in the first run.
 - Fast-FoundationStereo uses checkpoint `23-36-37` (its largest) with 8 iterations;
   FoundationStereo uses `23-51-11` with 32.
-- Full-resolution FoundationStereo was not run: an attempt stalled for over 10 minutes with the
-  GPU shared, probably out of free memory.
+- Full-resolution FoundationStereo was not run: an attempt with the GPU shared stalled.
+
+## P1 frames (2026-12-29, `results/p1_compare.csv`)
+
+Frames at 100 s (before drilling, plane reference), 196 and 228 s, rectified once with `rectify()`
+so every method gets the same images. Scored with `real_cavity.py` and `cloud_to_volume.py`
+(`p1_compare.py`).
+
+| Method | time per frame | pixels with depth | flat stone noise, 196 / 228 s | channel depth, 196 / 228 s | distance to CT at 228 s, median / p90 |
+|---|---|---|---|---|---|
+| SGBM, full resolution | 0.08 to 0.09 s (CPU) | 24 to 27% | no channel found | none | none |
+| SGBM, half resolution | 0.016 s (CPU) | 41 to 55% | 0.76 / 0.73 mm | no channel found | not meaningful |
+| FoundationStereo, half resolution | 1.1 s | 100% | 0.11 / 0.12 mm | 4.4 / 5.2 mm | 1.33 / 2.51 mm |
+| Fast-FoundationStereo, half resolution | 0.11 s | 100% | 0.20 / 0.13 mm | 4.2 / 4.9 mm | 1.52 / 2.53 mm |
+| Fast-FoundationStereo, full resolution | 0.42 s | 100% | 0.20 / 0.36 mm | 4.1 / 5.1 mm | 1.37 / 2.48 mm |
+
+- The three networks are close on P1. Distance to CT is dominated by the camera pose (a shift of
+  2.7 to 2.9 mm brings each to about 0.56 mm median), so it does not separate them.
+- The channel is given as 6 to 7 mm deep; every network reads less.
+- SGBM fails on the real stone, which has very little texture. Feature matches also show the
+  rectified pair about 2 px off vertically (median of 171 matches at 100 s), probably because the
+  calibration is from another session. Its settings are those of the synthetic test, not tuned here.
+  The `ct_*` and channel columns for SGBM half in the CSV come from a 1.5 mm2 noise blob.
+- **Which to use:** Fast-FoundationStereo at full resolution. It is clearly best on the synthetic
+  channel walls, about 2.5 times faster than FoundationStereo, and about as good on P1.
+  FoundationStereo has less noise on flat stone on P1.
 
 ## What this does not show
 
