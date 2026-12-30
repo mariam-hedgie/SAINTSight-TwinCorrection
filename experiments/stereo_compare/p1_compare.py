@@ -94,9 +94,11 @@ def to_half(disp, scale):
 
 
 def match(a):
+    # Read the load once: after the first model is loaded it would include this process.
+    idle_needed = any(not m.startswith("sgbm") for m in a.methods)
+    util, mem = gpu_load() if idle_needed else (0, 0)
     for name in a.methods:
         networked = not name.startswith("sgbm")
-        util, mem = gpu_load() if networked else (0, 0)
         busy = networked and (util > 10 or mem > 1500)
         if busy and not a.allow_busy:
             raise SystemExit(f"GPU is in use ({util}%, {mem} MiB). Wait, or pass --allow-busy (no times are saved).")
