@@ -67,7 +67,8 @@ so every method gets the same images. Scored with `real_cavity.py` and `cloud_to
 ## What this does not show
 
 - The pairs are ideal: exact calibration, matte surface, rich texture, no glare, powder, water,
-  blur or tools. Real errors will be larger, and a calibration error is not in these numbers.
+  blur or tools. Real errors will be larger, and a calibration error is not in these numbers
+  ([calib_errors.md](calib_errors.md) covers that).
 - On real P1, FoundationStereo gave 5.2 mm for a channel given as 6 to 7 mm. This test gives no
   sign that stereo smoothing of a 7 mm slot causes that. It does not say what does.
 - One plate geometry, straight channel, one noise draw per case.

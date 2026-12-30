@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from fit import _step, fit, residuals
+from fit import BURR_RADIUS, SIMULATED_CUT_RADIUS, _step, fit, residuals
 from synthetic import CENTRE, run_trial, scene
 
 
@@ -36,3 +36,11 @@ def test_flat_top_cannot_measure_in_plane_registration():
     assert len(weak) == 3
     assert np.all(np.linalg.norm(weak[:, [3, 4, 8]], axis=1) > 0.95)
     assert np.linalg.norm(res.dp - truth[0]) < 0.1
+
+
+def test_wrong_cut_radius_moves_the_burr_estimate():
+    kw = dict(depth=3.0, noise=0.0, cut_radius=SIMULATED_CUT_RADIUS)
+    data, truth = scene(rng=np.random.default_rng(2), **kw)
+    assert run_trial(data, truth, "labeled", 0.02)[0] < 0.03
+    data, truth = scene(rng=np.random.default_rng(2), fit_radius=BURR_RADIUS, **kw)
+    assert run_trial(data, truth, "labeled", 0.02)[0] > 0.25

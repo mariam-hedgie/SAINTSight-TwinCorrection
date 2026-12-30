@@ -39,11 +39,16 @@ def label_cut(points, points_before, tolerance_m=0.3e-3):
     raise NotImplementedError
 
 
-def fit_offsets(cloud_phantom, labels, drill_poses, pivot_marker_m, phantom_T_world, surface):
+def fit_offsets(
+    cloud_phantom, labels, drill_poses, pivot_marker_m, phantom_T_world, surface, burr_radius_mm
+):
     """Fit the pivot and registration offsets over one window.
 
     drill_poses is (K, 7) W_T_marker in metres and xyzw, pivot_marker_m the nominal tip in the
     marker frame, phantom_T_world the nominal registration, surface a VoxelSurface.
+    burr_radius_mm has no default on purpose: pass fit.SIMULATED_CUT_RADIUS (2.1) for cuts made in
+    the simulator and fit.BURR_RADIUS (1.8) for real ones. The wrong one moves the pivot by 0.35 to
+    0.4 mm.
     Returns a dict: pivot_error_m (3,), registration (4 x 4 correction), std (9,), unmeasured.
     """
     raise NotImplementedError

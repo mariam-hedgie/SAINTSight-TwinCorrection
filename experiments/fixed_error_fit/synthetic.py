@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from fit import Drill, fit, swept_distance
+from fit import BURR_RADIUS, SIMULATED_CUT_RADIUS, Drill, fit, swept_distance
 
 HALF = np.array([30.0, 20.0])
 CENTRE = np.array([0.0, 0.0, 5.0])
@@ -43,7 +43,7 @@ class Phantom:
                          for a in np.eye(3)], axis=1)
 
 
-def drill_path(phantom, depth, radius=1.8, step=1.0):
+def drill_path(phantom, depth, radius=BURR_RADIUS, step=1.0):
     """Burr centres (B frame) for passes of at most 1.5 mm down to `depth`."""
     xy = np.concatenate([a + np.linspace(0, 1, int(np.linalg.norm(b - a) / step))[:, None] * (b - a)
                          for a, b in zip(WAYPOINTS[:-1], WAYPOINTS[1:])])
@@ -57,8 +57,12 @@ def drill_path(phantom, depth, radius=1.8, step=1.0):
 
 
 def scene(depth, rng, pivot_mm=1.0, reg_mm=0.5, reg_deg=0.5, noise=0.1, bias_mm=0.0,
-          freeplay_mm=0.0, tilt_deg=25, flat=False, n_cut=600, n_uncut=1500):
-    """One trial. Returns (cloud, is_cut, drill, phantom) and the true (dp, dt, Rd) corrections."""
+          freeplay_mm=0.0, tilt_deg=25, flat=False, n_cut=600, n_uncut=1500,
+          cut_radius=BURR_RADIUS, fit_radius=None):
+    """One trial. Returns (cloud, is_cut, drill, phantom) and the true (dp, dt, Rd) corrections.
+
+    cut_radius shapes the stone. fit_radius is what the fit assumes, the same unless given.
+    """
     def unit():
         v = rng.normal(size=3)
         return v / np.linalg.norm(v)
@@ -72,7 +76,7 @@ def scene(depth, rng, pivot_mm=1.0, reg_mm=0.5, reg_deg=0.5, noise=0.1, bias_mm=
     R = Rotation.from_rotvec(np.radians(tilt_deg) * wobble * [0.7, 0.7, 1.0]).as_matrix()
 
     # Cut surface: points on the burr sweep that are inside the original stone and not swept away.
-    B = Drill(R, q, np.zeros(3), valid=valid)
+    B = Drill(R, q, np.zeros(3), cut_radius, valid)
     B.R = np.broadcast_to(np.eye(3), R.shape)                # centres are q themselves
     keep = np.flatnonzero(valid)
     pool = []
@@ -104,7 +108,7 @@ def scene(depth, rng, pivot_mm=1.0, reg_mm=0.5, reg_deg=0.5, noise=0.1, bias_mm=
         phase = 2 * np.pi * (2 * t + rng.random())
         centres = centres + freeplay_mm * np.stack([np.cos(phase), np.sin(phase), 0 * t], axis=1)
     e = pivot_mm * unit()                                    # error the twin carries
-    drill = Drill(R_w, centres - R_w @ P_TRUE, P_TRUE + e, valid=valid)
+    drill = Drill(R_w, centres - R_w @ P_TRUE, P_TRUE + e, fit_radius or cut_radius, valid)
     return (cloud, is_cut, drill, phantom), (-e, dt, Rd)
 
 
@@ -165,6 +169,8 @@ def main():
         ("fixed drill orientation", dict(tilt_deg=0)),
         ("flat phantom top", dict(flat=True)),
         ("registration only, no pivot", dict(pivot_mm=0.0)),
+        ("cut radius 2.1, fit assumes 1.8", dict(cut_radius=SIMULATED_CUT_RADIUS, fit_radius=BURR_RADIUS)),
+        ("cut radius 2.1, fit assumes 2.1", dict(cut_radius=SIMULATED_CUT_RADIUS)),
     ]
     for label, kw in cases:
         emit(label, study(3.0, args.trials, ("labeled",), **kw)["labeled"])

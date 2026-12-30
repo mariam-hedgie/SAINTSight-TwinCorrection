@@ -43,6 +43,18 @@ exact reproduction.
 | drifting freeplay 0.5 mm | 0.47 | 0.11 |
 | drifting freeplay 1.0 mm | 0.97 | 0.11 |
 | flat phantom top | 0.02 | 0.51 (3 directions unmeasured) |
+| cut radius 2.1 mm, fit assumes 1.8 mm | 0.39 | 0.11 |
+| cut radius 2.1 mm, fit assumes 2.1 mm | 0.02 | 0.11 |
+
+## Which burr radius to use
+
+- **Cuts made in the simulator:** `SIMULATED_CUT_RADIUS`, 2.1 mm. SAINT removes voxels as if the
+  burr were about 0.3 mm larger than it is ([removal_model](../removal_model/README.md)).
+- **Real cuts:** `BURR_RADIUS`, 1.8 mm, the default. What a real cut measures is not tested yet.
+
+With the wrong radius the burr centre is off by about 0.35 to 0.4 mm at every cut depth tested,
+and the reported std does not show it. The 2.1 mm comes from one 5 s run with 0.35 mm voxels, so
+check it again if the motion, the voxel size or the removal settings change.
 
 ## Limits
 
@@ -55,4 +67,4 @@ exact reproduction.
   is meant to handle.
 - Real stereo noise is correlated, so the std will be optimistic there.
 - Next (week of Jan 4): run on the simulated stereo cavity. Needs a voxel signed distance for
-  the CT phantom and cut/untouched labels from the pre-drill images.
+  the CT phantom, cut/untouched labels from the pre-drill images, and `SIMULATED_CUT_RADIUS`.
