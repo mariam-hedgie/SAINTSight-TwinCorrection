@@ -47,3 +47,20 @@ def test_no_warning_inside_the_search(method):
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
                 method(*records(offset, hz))
+
+
+def test_estimate_returns_correlation_when_both_agree():
+    for offset in (0.0, -0.08, 0.25):
+        data = records(offset, seed=1)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            estimate, agreed = sync.estimate_offset(*data)
+        assert agreed and estimate == sync.correlate(*data)[0]
+
+
+@pytest.mark.parametrize("offset", [0.45, 0.50, 0.53])
+def test_estimate_warns_when_peaks_disagree_near_the_edge(offset):
+    with pytest.warns(UserWarning, match="peak matching"):
+        estimate, agreed = sync.estimate_offset(*records(offset, 0.6))
+    assert not agreed
+    assert abs(estimate - offset) < 0.008

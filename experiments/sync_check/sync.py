@@ -133,3 +133,21 @@ def match_peaks(t_tracker, x_tracker, t_camera, x_camera, search=0.5):
     if best is None:
         return float("nan"), 0, 0
     return best[1:]
+
+
+def estimate_offset(t_tracker, x_tracker, t_camera, x_camera, search=0.5, agree=0.02):
+    """The offset to use: correlation's, checked against peak matching.
+
+    Returns (offset_s, agreed). Warns, with agreed False, if peak matching finds no offset or
+    one more than `agree` s away.
+    """
+    data = (t_tracker, x_tracker, t_camera, x_camera)
+    offset = correlate(*data, search=search)[0]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")         # correlate has already checked the range
+        peaks = match_peaks(*data, search=search)[0]
+    agreed = bool(abs(peaks - offset) <= agree)     # False for NaN
+    if not agreed:
+        warnings.warn(f"correlation gives {offset:+.3f} s and peak matching {peaks:+.3f} s: "
+                      "check the recording before using the offset.")
+    return offset, agreed

@@ -12,6 +12,10 @@ Offsets outside +-0.5 s cannot be found. Both functions warn when a lag within +
 clearly better than any inside the search, or when nothing inside correlates above 0.9 (clocks
 further apart, or poor data). If it warns, align the clocks and rerun.
 
+Use `estimate_offset`: it returns the correlation offset and warns when peak matching
+disagrees by more than 20 ms. Peak matching alone can be up to 1 s off near the edge of the
+search (seen from 0.40 s at a steady 0.6 Hz), without a range warning.
+
 ## Synthetic results (2026-12-29, `results/synthetic.csv`)
 
 30 s with a 3 s still pause, 15 mm amplitude, tracker 300 Hz (0.1 mm noise, one 1 s gap),
