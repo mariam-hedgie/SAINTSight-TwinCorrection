@@ -2,10 +2,11 @@
 """Score a run: baseline (run B) and, if given, the corrected twin, against GT (run A).
 Also scores a calibration against the sealed truth if --calib is given.
 
-  python3 sim_data/scripts/evaluate.py <run_dir> [--corrected corrected.npz] [--calib my_calib.yaml]
+  python3 sim_data/scripts/evaluate.py <run_dir> [--corrected <corrected_run_dir>] [--calib my_calib.yaml]
 
 Report removed-bone Dice and surface HD95 in mm for each baseline.
-HD95 is null for an empty prediction. Corrected metrics are a later stage.
+A corrected twin is a run folder with its own gt/, scored the same way.
+HD95 is null for an empty prediction.
 """
 
 import argparse
@@ -38,7 +39,7 @@ def calib_error(est: dict, truth: dict) -> dict:
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--corrected", type=Path, help="Reserved for later correction metrics")
+    ap.add_argument("--corrected", type=Path, help="Run folder of the corrected twin")
     ap.add_argument(
         "--calib", type=Path, help="Calibration yaml with the same keys as camera_truth"
     )
@@ -47,18 +48,16 @@ def main():
     paths = variants(folder)
     ref = load_grid(folder)
     report = {"run": folder.name, "gt_voxels": len(ref[0]), "baseline": {}}
-    for path in paths:
+    def score(path):
         metrics = compare_grids(ref, load_grid(path))
         if np.isnan(metrics["hd95_mm"]):
             metrics["hd95_mm"] = None  # JSON has no NaN literal.
-        report["baseline"][path.name] = {**labels(truth(path)), **metrics}
-    if args.corrected:
-        from twin_correction.metrics import compare
+        return {**labels(truth(path)), **metrics}
 
-        indices, count, mm = ref
-        points = (np.asarray(sorted(indices)) + 0.5 - count / 2) * mm / 1000
-        with np.load(args.corrected) as data:
-            report["corrected"] = compare(data["points_phantom"], points, mm / 1000)
+    for path in paths:
+        report["baseline"][path.name] = score(path)
+    if args.corrected:
+        report["corrected"] = score(args.corrected)
     if args.calib:
         camera = yaml.safe_load((folder / "sealed/camera_truth.yaml").read_text())
         report["calibration"] = calib_error(yaml.safe_load(args.calib.read_text()), camera)

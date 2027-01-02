@@ -1,4 +1,4 @@
-"""Week 1 voxel-set comparisons on the same phantom grid."""
+"""Voxel-set comparisons on the same phantom grid, and burr tip error."""
 
 import numpy as np
 import yaml
@@ -75,6 +75,24 @@ def compare_grids(reference, other):
         "removed_mm3": len(b) * volume,
         "extra_mm3": len(b - a) * volume,
         "missed_mm3": len(a - b) * volume,
+    }
+
+
+def tip_error(inferred_m, true_m):
+    """Distance between the inferred and true burr centre, over the poses of a run.
+
+    Both are (N, 3) in metres, in one frame, row i of each at the same time. Returns mm.
+    """
+    a, b = np.asarray(inferred_m, float), np.asarray(true_m, float)
+    if a.shape != b.shape or a.ndim != 2 or a.shape[1] != 3 or not len(a):
+        raise ValueError("Expected two matching (N, 3) arrays of burr centres")
+    if not np.isfinite([a, b]).all():
+        raise ValueError("Burr centres must be finite")
+    error = 1000 * np.linalg.norm(a - b, axis=1)
+    return {
+        "tip_median_mm": float(np.median(error)),
+        "tip_p95_mm": float(np.percentile(error, 95)),
+        "tip_poses": len(error),
     }
 
 

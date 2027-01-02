@@ -7,7 +7,7 @@ import sys
 import numpy as np
 import pytest
 
-from saintsim.scoring import compare_grids
+from saintsim.scoring import compare_grids, tip_error
 from scripts import evaluate
 
 
@@ -64,6 +64,19 @@ def test_empty_prediction(tmp_path, monkeypatch, capsys):
     assert json.loads(output)["baseline"]["empty"]["hd95_mm"] is None
 
 
+def test_tip_error_median_and_p95_in_mm():
+    true = np.zeros((101, 3))
+    inferred = true.copy()
+    inferred[:, 1] = np.arange(101) * 1e-5  # 0 to 1 mm
+    scores = tip_error(inferred, true)
+    assert scores["tip_median_mm"] == pytest.approx(0.5)
+    assert scores["tip_p95_mm"] == pytest.approx(0.95)
+    assert scores["tip_poses"] == 101
+    for bad in (inferred[:-1], np.full_like(true, np.nan)):
+        with pytest.raises(ValueError):
+            tip_error(bad, true)
+
+
 def save(folder, idx, mm=(1, 2, 3)):
     (folder / "gt").mkdir(parents=True, exist_ok=True)
     np.savez(
@@ -94,6 +107,11 @@ def test_score_every_variant_and_reject_partial_exports(tmp_path, monkeypatch):
     assert report["synthetic_E1"]["hd95_mm"] == pytest.approx(0.95 * np.sqrt(14))
     assert report["synthetic_E1"]["extra_mm3"] == pytest.approx(6.0)
     assert report["synthetic_E1"]["missed_mm3"] == pytest.approx(6.0)
+    save(tmp_path / "corrected", [a, b])
+    monkeypatch.setattr(sys, "argv", ["evaluate", str(tmp_path), "--corrected", str(tmp_path / "corrected")])
+    evaluate.main()
+    assert json.loads((tmp_path / "eval.json").read_text())["corrected"]["dice"] == 1.0
+    monkeypatch.setattr(sys, "argv", ["evaluate", str(tmp_path)])
     save(base / "other", [a], (1, 1, 1))
     with pytest.raises(ValueError, match="Grid mismatch"):
         evaluate.main()
