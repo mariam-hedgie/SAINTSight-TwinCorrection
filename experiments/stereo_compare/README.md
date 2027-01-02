@@ -48,28 +48,29 @@ so every method gets the same images. Scored with `real_cavity.py` and `cloud_to
 | Method | time per frame | pixels with depth | flat stone noise, 196 / 228 s | channel depth, 196 / 228 s | distance to CT at 228 s, median / p90 |
 |---|---|---|---|---|---|
 | SGBM, full resolution | 0.08 to 0.09 s (CPU) | 24 to 27% | no channel found | none | none |
-| SGBM, half resolution | 0.016 s (CPU) | 41 to 55% | 0.76 / 0.73 mm | no channel found | not meaningful |
-| FoundationStereo, half resolution | 1.1 s | 100% | 0.11 / 0.12 mm | 4.4 / 5.2 mm | 1.33 / 2.51 mm |
-| Fast-FoundationStereo, half resolution | 0.11 s | 100% | 0.20 / 0.13 mm | 4.2 / 4.9 mm | 1.52 / 2.53 mm |
-| Fast-FoundationStereo, full resolution | 0.42 s | 100% | 0.20 / 0.36 mm | 4.1 / 5.1 mm | 1.37 / 2.48 mm |
+| SGBM, half resolution | 0.016 s (CPU) | 41 to 55% | 0.56 / 0.99 mm | no usable channel | not meaningful |
+| FoundationStereo, half resolution | 1.1 s | 100% | 0.36 / 0.41 mm | 4.4 / 5.5 mm | 1.03 / 2.21 mm |
+| Fast-FoundationStereo, half resolution | 0.11 s | 100% | 0.26 / 0.38 mm | 4.3 / 5.1 mm | 1.25 / 2.28 mm |
+| Fast-FoundationStereo, full resolution | 0.42 s | 100% | 0.21 / 0.33 mm | 4.2 / 5.5 mm | 1.05 / 2.23 mm |
 
+- These are from the fixed stone outline (2027-01-01); the old one missed about half of the channel.
 - The three networks are close on P1. Distance to CT is dominated by the camera pose (a shift of
-  2.7 to 2.9 mm brings each to about 0.56 mm median), so it does not separate them.
-- The channel is given as 6 to 7 mm deep; every network reads less.
+  1.9 to 2.3 mm brings each to 0.69 to 0.78 mm median), so it does not separate them.
+- The post-drill CT reads 6.6 mm measured the same way (`../phantom_shape/channel_depth.py`); every network reads less.
 - SGBM fails on the real stone, which has very little texture. Feature matches also show the
   rectified pair about 2 px off vertically (median of 171 matches at 100 s), probably because the
   calibration is from another session. Its settings are those of the synthetic test, not tuned here.
-  The `ct_*` and channel columns for SGBM half in the CSV come from a 1.5 mm2 noise blob.
+  The `ct_*` and channel columns for SGBM half in the CSV come from a blob under 40 mm2.
 - **Which to use:** Fast-FoundationStereo at full resolution. It is clearly best on the synthetic
   channel walls, about 2.5 times faster than FoundationStereo, and about as good on P1.
-  FoundationStereo has less noise on flat stone on P1.
+  The flat-stone noise does not clearly favour either on P1.
 
 ## What this does not show
 
 - The pairs are ideal: exact calibration, matte surface, rich texture, no glare, powder, water,
   blur or tools. Real errors will be larger, and a calibration error is not in these numbers
   ([calib_errors.md](calib_errors.md) covers that).
-- On real P1, FoundationStereo gave 5.2 mm for a channel given as 6 to 7 mm. This test gives no
+- On real P1, FoundationStereo gave 5.5 mm where the CT gives 6.6 mm. This test gives no
   sign that stereo smoothing of a 7 mm slot causes that. It does not say what does.
 - One plate geometry, straight channel, one noise draw per case.
 

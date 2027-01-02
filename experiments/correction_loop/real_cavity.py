@@ -19,16 +19,20 @@ from stereo_depth import read_calib
 
 
 def stone_mask(small):
-    """Cream/tan stone: warm hue, medium saturation, not green, not dark."""
+    """Cream/tan stone: warm hue, some saturation, not green, not dark.
+
+    The plate gets paler and yellower across the field, so the limits are wide. Tighter ones
+    (hue < 35, saturation > 40) cut off half of it on P1."""
     hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    return (h > 8) & (h < 35) & (s > 40) & (v > 90)
+    return (h > 8) & (h < 45) & (s > 20) & (v > 90)
 
 
 def plate_mask(stone, shrink=9):
     """Stone plate outline: convex hull of the largest stone-coloured blob, shrunk a little.
     The channel is filled with pale powder, so the hull (not the colour mask) is the plate."""
     m = cv2.morphologyEx(stone.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15)))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((9, 9)))  # specks on the tool widen the hull
     n, lab, st, _ = cv2.connectedComponentsWithStats(m)
     if n < 2:
         return np.zeros(stone.shape, bool)
